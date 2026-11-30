@@ -1,0 +1,318 @@
+﻿@using Radzen
+@using Radzen.Blazor
+@inject DialogService DialogService
+@inject NavigationManager Nav
+
+<style>
+    .guide-card {
+        transition: all 0.2s ease;
+        border: 1px solid #e2e8f0;
+        background-color: white;
+        display: flex;
+        flex-direction: column;
+    }
+
+        .guide-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0,0,0,0.08);
+            border-color: var(--primary-blue);
+        }
+
+    .guide-content p {
+        color: #475569;
+        line-height: 1.6;
+        font-size: 0.95rem;
+    }
+
+    .guide-content h4 {
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #f1f5f9;
+    }
+
+    .guide-content h6 {
+        color: #1e293b;
+        font-weight: 800;
+        margin-top: 2rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 1.1rem;
+    }
+
+    .guide-content ul {
+        color: #475569;
+        padding-left: 1.5rem;
+    }
+
+    .guide-content li {
+        margin-bottom: 0.75rem;
+        line-height: 1.5;
+    }
+
+    .guide-alert {
+        background: #f0fdfa;
+        border-left: 4px solid #0d9488;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .guide-alert-warning {
+        background: #fffbeb;
+        border-left: 4px solid #f59e0b;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .guide-alert-danger {
+        background: #fef2f2;
+        border-left: 4px solid #ef4444;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .step-badge {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue));
+        color: white;
+        min-width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+        font-weight: bold;
+    }
+
+    .guide-highlight {
+        background: #f1f5f9;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: monospace;
+        color: var(--primary-violet);
+        font-weight: 600;
+    }
+</style>
+
+@if (guiaSeleccionada == null && !SoloGuia)
+{
+    <p class="text-muted mb-4" style="font-size: 1.05rem;">Todo lo que necesitas saber para aprovechar al máximo Votify.</p>
+
+    <div class="row g-4 mb-4">
+        <!-- Guía 1 -->
+        <div class="col-md-6 col-lg-3">
+            <div class="p-4 rounded h-100 guide-card" style="cursor: pointer;" @onclick="@(() => SeleccionarGuia("crear"))">
+                <div class="d-flex gap-3 align-items-center mb-3">
+                    <div style="background: #dcfce7; padding: 10px; border-radius: 50%;">
+                        <RadzenIcon Icon="event_available" Style="color: #16a34a; font-size: 28px;" />
+                    </div>
+                </div>
+                <h6 class="fw-bold mb-2" style="color: #0f172a; line-height: 1.3;">Crear un evento</h6>
+                <p class="small text-muted mb-4 flex-grow-1" style="font-size: 0.9rem;">Aprende a configurar tu evento, sus fechas, contraseñas de acceso y aforo.</p>
+                <RadzenButton Text="Ver guía" Icon="arrow_forward" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="w-100" @onclick:stopPropagation="true" Click="@(() => SeleccionarGuia("crear"))" Style="border-radius: 12px;" />
+            </div>
+        </div>
+
+        <!-- Guía 2 -->
+        <div class="col-md-6 col-lg-3">
+            <div class="p-4 rounded h-100 guide-card" style="cursor: pointer;" @onclick="@(() => SeleccionarGuia("inscribirse"))">
+                <div class="d-flex gap-3 align-items-center mb-3">
+                    <div style="background: #f3e8ff; padding: 10px; border-radius: 50%;">
+                        <RadzenIcon Icon="groups" Style="color: #9333ea; font-size: 28px;" />
+                    </div>
+                </div>
+                <h6 class="fw-bold mb-2" style="color: #0f172a; line-height: 1.3;">Inscribirse a un evento</h6>
+                <p class="small text-muted mb-4 flex-grow-1" style="font-size: 0.9rem;">Descubre cómo unirte a un evento, los roles disponibles y el proceso de verificación.</p>
+                <RadzenButton Text="Ver guía" Icon="arrow_forward" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="w-100" @onclick:stopPropagation="true" Click="@(() => SeleccionarGuia("inscribirse"))" Style="border-radius: 12px;" />
+            </div>
+        </div>
+
+        <!-- Guía 3 -->
+        <div class="col-md-6 col-lg-3">
+            <div class="p-4 rounded h-100 guide-card" style="cursor: pointer;" @onclick="@(() => SeleccionarGuia("roles"))">
+                <div class="d-flex gap-3 align-items-center mb-3">
+                    <div style="background: #ffedd5; padding: 10px; border-radius: 50%;">
+                        <RadzenIcon Icon="admin_panel_settings" Style="color: #ea580c; font-size: 28px;" />
+                    </div>
+                </div>
+                <h6 class="fw-bold mb-2" style="color: #0f172a; line-height: 1.3;">Gestión y Roles</h6>
+                <p class="small text-muted mb-4 flex-grow-1" style="font-size: 0.9rem;">Conoce el Panel de Control, modos de votación y cómo administrar tu evento.</p>
+                <RadzenButton Text="Ver guía" Icon="arrow_forward" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="w-100" @onclick:stopPropagation="true" Click="@(() => SeleccionarGuia("roles"))" Style="border-radius: 12px;" />
+            </div>
+        </div>
+
+        <!-- Guía 4 -->
+        <div class="col-md-6 col-lg-3">
+            <div class="p-4 rounded h-100 guide-card" style="cursor: pointer;" @onclick="@(() => SeleccionarGuia("usuario"))">
+                <div class="d-flex gap-3 align-items-center mb-3">
+                    <div style="background: #dbeafe; padding: 10px; border-radius: 50%;">
+                        <RadzenIcon Icon="person" Style="color: #2563eb; font-size: 28px;" />
+                    </div>
+                </div>
+                <h6 class="fw-bold mb-2" style="color: #0f172a; line-height: 1.3;">Página de usuario</h6>
+                <p class="small text-muted mb-4 flex-grow-1" style="font-size: 0.9rem;">Gestiona tu información personal, tus eventos, proyectos y visualiza los dashboards.</p>
+                <RadzenButton Text="Ver guía" Icon="arrow_forward" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" class="w-100" @onclick:stopPropagation="true" Click="@(() => SeleccionarGuia("usuario"))" Style="border-radius: 12px;" />
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    @if (!SoloGuia)
+    {
+        <div class="mb-4">
+            <RadzenButton Text="Volver a las guías" Icon="arrow_back" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@(() => SeleccionarGuia(null))" Style="border-radius: 20px;" />
+        </div>
+    }
+
+    <div class="guide-content fade-in px-2 pb-4">
+        @if (guiaSeleccionada == "crear")
+        {
+            <h4 class="fw-bold" style="color: var(--primary-violet);">Cómo crear y configurar un evento</h4>
+            <p>Crear un evento en Votify es el primer paso para organizar tus competiciones. El flujo requiere configurar parámetros iniciales que luego podrás gestionar desde el Panel de Control.</p>
+
+            <h6><span class="step-badge">1</span> Iniciar la creación</h6>
+            <p>En la página de inicio, asegúrate de haber iniciado sesión y haz clic en el botón superior derecho <strong>"Crear evento"</strong> (o desde el menú principal). Serás redirigido al formulario de creación.</p>
+
+            <h6><span class="step-badge">2</span> Rellenar el formulario de registro</h6>
+            <p>Deberás completar los datos fundamentales del evento:</p>
+            <ul>
+                <li><strong>Nombre y Descripción:</strong> Sé claro. La descripción ayudará a los participantes y espectadores a entender la temática.</li>
+                <li><strong>Fechas:</strong> Define una fecha y hora de <em>Inicio</em> y <em>Fin</em>. Este lapso es el ciclo de vida general del evento.</li>
+                <li><strong>Máximo Participantes:</strong> Limita el aforo. Establece cuántas personas podrán inscribirse con el rol de Participante (mínimo 3).</li>
+            </ul>
+
+            <div class="guide-alert-warning">
+                <RadzenIcon Icon="security" Style="color: #f59e0b; font-size: 28px;" />
+                <div>
+                    <strong>Seguridad y Acceso</strong><br />
+                    Deberás establecer dos contraseñas maestras obligatorias: <strong>Contraseña Admin</strong> y <strong>Contraseña Jurado</strong>. Cuando otros usuarios intenten inscribirse al evento seleccionando alguno de estos dos roles, el sistema les pedirá introducir la contraseña correspondiente. Los roles de Espectador y Participante no requieren contraseña para solicitar unirse.
+                </div>
+            </div>
+
+            <h6><span class="step-badge">3</span> Configuración tras la creación</h6>
+            <p>Al guardar, te convertirás automáticamente en <strong>Administrador</strong> y accederás a la vista del evento. A partir de ese momento tendrás a tu disposición el <span class="guide-highlight">Panel de Control</span>, accesible desde el menú lateral de la página del evento, donde podrás continuar con la gestión avanzada.</p>
+        }
+        else if (guiaSeleccionada == "inscribirse")
+        {
+            <h4 class="fw-bold" style="color: var(--primary-violet);">Cómo inscribirse y participar</h4>
+            <p>La inscripción es el mecanismo por el cual te unes a un evento. Puedes estar inscrito en múltiples eventos de forma simultánea, e incluso con roles distintos en cada uno.</p>
+
+            <h6><span class="step-badge">1</span> Encontrar el evento y acceder</h6>
+            <p>Navega por la página principal de Votify para localizar el evento deseado. En la tarjeta del evento, pulsa el botón <strong>"Inscribirse en el Evento"</strong>.</p>
+
+            <h6><span class="step-badge">2</span> Elegir tu rol de participación</h6>
+            <p>Serás redirigido a la página de selección de rol. En función del rol elegido, tendrás unas capacidades u otras:</p>
+            <ul>
+                <li><strong>Participante:</strong> Elige esta opción si deseas exponer un proyecto o competir. Si el <em>Aforo</em> del evento está completo, el sistema te impedirá seleccionarlo. Tras solicitar unirte, tu inscripción requerirá ser verificada por un administrador.</li>
+                <li><strong>Espectador:</strong> Elige esta opción para ver proyectos y participar votando en las encuestas configuradas para el "Jurado popular".</li>
+                <li><strong>Jurado:</strong> Dedicado a expertos que evaluarán proyectos. Requiere introducir la contraseña de jurado configurada por el creador.</li>
+                <li><strong>Administrador:</strong> Si formas parte del equipo organizador, selecciona este rol e introduce la contraseña de administrador.</li>
+            </ul>
+
+            <div class="guide-alert">
+                <RadzenIcon Icon="verified_user" Style="color: #0d9488; font-size: 28px;" />
+                <div>
+                    <strong>Proceso de Verificación para Participantes</strong><br />
+                    Si te unes como Participante, podrás entrar al evento y crear tu proyecto (con título, descripción, portada...). Sin embargo, el proyecto llevará una etiqueta de <strong>"No verificado"</strong> y no podrá recibir votos hasta que un administrador revise tu perfil y verifique manualmente tu participación desde su panel de control.
+                </div>
+            </div>
+        }
+        else if (guiaSeleccionada == "roles")
+        {
+            <h4 class="fw-bold" style="color: var(--primary-violet);">Gestión Avanzada y Reglas de Roles</h4>
+            <p>Votify segmenta los permisos en función del rol que ocupas en cada evento individualmente.</p>
+
+            <RadzenCard class="mb-4" Style="border-left: 4px solid #ef4444;">
+                <h6 style="margin-top: 0; color: #ef4444;"><RadzenIcon Icon="admin_panel_settings" /> Administrador (Organizador)</h6>
+                <p class="mb-2">Tiene el control absoluto del evento a través de su <strong>Panel de Control</strong> lateral. Sus responsabilidades incluyen:</p>
+                <ul>
+                    <li><strong>Gestión de Categorías:</strong> Antes de crear votaciones, debes asegurarte de tener las categorías correctas. Por defecto, el sistema crea automáticamente una categoría llamada <strong>"General"</strong> en todos los eventos, que sirve como base si no deseas segmentar los proyectos.</li>
+                    <li><strong>Gestión de Proyectos:</strong> Debe acceder al apartado <em>Gestión de Proyectos</em> para revisar los proyectos de los participantes y pulsar <strong>"Verificar"</strong> para que sean aptos.</li>
+                    <li><strong>Creación de Votaciones:</strong> Desde <em>Votaciones y Premios</em>. Una votación requiere asignar una categoría, configurar fechas, un modo de votación (Puntos, Único o Baremado) y decidir el <strong>Tipo de Jurado</strong> (Popular o Experto). Si se usa voto baremado, se configurarán baremos personalizados.</li>
+                </ul>
+                <div class="guide-alert-danger mt-3 mb-0" style="padding: 10px;">
+                    <strong style="display: block;">Restricción de Edición en Votaciones</strong>
+                    Una vez configurada y guardada una votación, el administrador no podrá cambiar su Categoría, ni su Modo de Votación ni su Tipo de Jurado. Si hay un error, la votación deberá eliminarse y crearse de nuevo (siempre que no haya comenzado).
+                </div>
+            </RadzenCard>
+
+            <RadzenCard class="mb-4" Style="border-left: 4px solid #10b981;">
+                <h6 style="margin-top: 0; color: #10b981;"><RadzenIcon Icon="emoji_events" /> Participante</h6>
+                <p>Su foco está en su proyecto y rendimiento.</p>
+                <ul>
+                    <li>Puede crear, visualizar y editar su propio proyecto desde la vista del evento pulsando en <strong>"Añadir Proyecto"</strong> o <strong>"Mi Proyecto"</strong>.</li>
+                    <li>Debe esperar a ser verificado para poder competir oficialmente en los rankings de las votaciones.</li>
+                    <li>Tiene acceso a analíticas detalladas de su rendimiento desde su perfil.</li>
+                </ul>
+            </RadzenCard>
+
+            <RadzenCard class="mb-4" Style="border-left: 4px solid #f59e0b;">
+                <h6 style="margin-top: 0; color: #f59e0b;"><RadzenIcon Icon="gavel" /> Jurado y Espectador</h6>
+                <ul>
+                    <li><strong>Jurado Experto:</strong> Podrán emitir votos en aquellas votaciones donde el administrador haya configurado el Tipo de Jurado como <em>"Jurado Experto"</em>. Podrán utilizar baremos detallados si la votación está configurada en <em>Voto Baremado</em>.</li>
+                    <li><strong>Espectador (Jurado Popular):</strong> Votan en las encuestas configuradas bajo el tipo <em>"Jurado popular"</em>. Suelen utilizar un sistema de voto único o por puntos más simplificado.</li>
+                </ul>
+            </RadzenCard>
+        }
+        else if (guiaSeleccionada == "usuario")
+        {
+            <h4 class="fw-bold" style="color: var(--primary-violet);">Guía de la Página de Usuario</h4>
+            <p>Para acceder a tu área personal, pulsa sobre tu <strong>Avatar / Foto de perfil</strong> en la esquina superior derecha y selecciona <strong>"Mi Perfil"</strong>. Esta pantalla centraliza tu actividad y está separada en pestañas.</p>
+
+            <h6><span class="step-badge">1</span> Mi Perfil</h6>
+            <p>Es la pestaña de ajustes de cuenta. Desde aquí puedes modificar tu <strong>URL de imagen de perfil</strong> y otros datos personales. Además, cuenta con un apartado dedicado a la seguridad desde donde podrás cambiar tu contraseña.</p>
+
+            <h6><span class="step-badge">2</span> Mis Proyectos y Mis Votos</h6>
+            <ul>
+                <li><strong>Mis Proyectos:</strong> Si eres Participante, verás todos los proyectos que has subido. Para cada proyecto verás un indicador si se encuentra <strong>"No verificado"</strong>, un botón de <strong>"Detalles"</strong> para editarlo, y un atajo de <strong>"Métricas"</strong> hacia tus Dashboards.</li>
+                <li><strong>Mis Votos Emitidos:</strong> Si eres Jurado o Espectador, dispondrás de una pestaña exclusiva ("Mis votos emitidos") donde podrás revisar el historial de todos los votos que has otorgado a lo largo de los eventos.</li>
+            </ul>
+
+            <h6><span class="step-badge">3</span> Mis Dashboards (Métricas y Hoja de Ruta IA)</h6>
+            <p>El corazón analítico de Votify para los participantes. Utiliza los menús desplegables para seleccionar un evento y luego uno de tus proyectos inscritos. Encontrarás tres secciones clave:</p>
+            <ul>
+                <li><strong>Gráficas y Puntuaciones:</strong> Observarás una gráfica circular (Donut) mostrando la distribución de votos con comentarios frente a votos sin comentarios, un gráfico de barras desglosando las notas recibidas, y un medidor semicircular indicando tu puntuación media sobre la máxima posible.</li>
+                <li><strong>Plan de Mejora IA (Hoja de Ruta):</strong> La joya de la corona. Haciendo clic en <em>"Generar Hoja de Ruta"</em>, nuestra Inteligencia Artificial analizará en tiempo real todo el feedback, votos y comentarios recibidos en tu proyecto para generar <strong>pasos accionables a medida</strong> que te ayudarán a mejorar en el futuro.</li>
+                <li><strong>Comentarios del Proyecto:</strong> Una lista detallada con las reseñas textuales (feedback constructivo) que los jueces u otros usuarios han dejado en tu proyecto.</li>
+            </ul>
+
+            <h6><span class="step-badge">4</span> Mis Notificaciones</h6>
+            <p>El centro de avisos de la plataforma. Recibirás alertas sobre la aprobación de tus inscripciones, avisos sobre el estado de las votaciones o alertas de sistema. Es muy recomendable utilizar los <strong>Filtros superiores</strong> (por ejemplo: Actualizaciones) para clasificar rápidamente la información, así como utilizar el botón "Marcar todas como leídas" para vaciar la bandeja.</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? DefaultGuide { get; set; }
+    [Parameter] public bool SoloGuia { get; set; } = false;
+
+    private string? guiaSeleccionada = null;
+
+    protected override void OnInitialized()
+    {
+        if (!string.IsNullOrEmpty(DefaultGuide))
+        {
+            guiaSeleccionada = DefaultGuide;
+        }
+    }
+
+    private void SeleccionarGuia(string? guia)
+    {
+        guiaSeleccionada = guia;
+        StateHasChanged();
+    }
+}

@@ -1,0 +1,1594 @@
+@page "/evento/{eventoId:int}"
+@using Microsoft.JSInterop
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Presentación.Servicio
+@using Votify.Capas.Lógica_de_negocio.Observer
+@inject NavigationManager Nav
+@inject IServicio IServicio
+@inject ISujetoPresentacion SujetoPresentacion
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject IJSRuntime JS
+@inject IServiceScopeFactory ScopeFactory
+@inject ISujetoVotacion sujetoVotacion
+@inject Votify.Capas.Lógica_de_negocio.Observer.ISujetoEvento sujetoEvento
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.WebUtilities
+@using Votify.Capas.Presentación.Componentes
+@implements IObservadorPresentacion
+@implements IDisposable
+@implements IObservadorVotacion
+@implements IObservadorEvento
+
+<style>
+    /* Estilos para las tarjetas de Categoría */
+    .categoria-card {
+        border-radius: 16px;
+        border: 1px solid #e2e8f0;
+        transition: all 0.3s ease;
+        background: white;
+        min-height: 220px;
+        display: flex;
+        flex-direction: column;
+    }
+
+        .categoria-card:hover {
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+            border-color: #cbd5e1;
+        }
+    /* Contenedor del botón inferior en la tarjeta */
+    .card-footer-action {
+        margin-top: auto;
+        padding: 1rem 0.5rem 0 0.5rem;
+        position: relative;
+        z-index: 10;
+    }
+
+    .btn-votar-categoria {
+        width: 100% !important;
+        border-radius: 10px !important;
+        border: 1px solid #e2e8f0 !important;
+        background-color: #ffffff !important;
+        color: #1e293b !important;
+        font-weight: 500 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        height: 42px;
+        transition: all 0.2s ease-in-out !important;
+        box-shadow: none;
+    }
+
+        .btn-votar-categoria:hover {
+            background-color: #E3DCDC !important;
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
+            transform: translateY(-2px);
+        }
+
+        .btn-votar-categoria i {
+            font-size: 1.1rem !important;
+            margin-right: 8px;
+        }
+
+    .progress-container-custom {
+        height: 6px;
+        background-color: #f1f5f9;
+        border-radius: 10px;
+        margin: 15px 0 5px 0;
+        overflow: hidden;
+    }
+
+    .progress-bar-fill {
+        height: 100%;
+        background-color: #000;
+        border-radius: 10px;
+    }
+
+    .proyectos-carousel {
+        display: flex;
+        overflow-x: auto;
+        gap: 1.5rem;
+        padding: 1rem 0.5rem 2rem 0.5rem;
+        scroll-behavior: smooth;
+        scroll-snap-type: x mandatory;
+    }
+
+    .proyecto-item-container {
+        flex: 0 0 calc(30.33% - 1rem); /* Esto permite ver 3 y que asome el 4º */
+        scroll-snap-align: start;
+        min-width: 300px;
+    }
+
+    .votify-dialog .rz-dialog-footer .rz-button {
+        border-radius: 12px !important;
+        padding: 0.5rem 1.5rem !important;
+        font-weight: 600 !important;
+    }
+
+    .votify-dialog .rz-button.rz-primary {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)) !important;
+        border: none !important;
+    }
+
+    .votify-dialog .rz-button.rz-light {
+        background-color: white !important;
+        color: var(--primary-blue) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+
+    .certificado-dialog .rz-dialog-content {
+        padding: 0 !important;
+        border-radius: 28px !important;
+        overflow: auto;
+        background: #ffffff;
+        max-height: 90vh !important;
+    }
+
+    .certificado-dialog .rz-dialog {
+        border-radius: 28px !important;
+        overflow: hidden;
+        box-shadow: 0 25px 60px rgba(15, 23, 42, 0.25) !important;
+    }
+
+    .popup-cert-container {
+        padding: 2.2rem 2.5rem 2rem 2.5rem;
+        text-align: center;
+    }
+
+    .popup-cert-icon {
+        width: 88px;
+        height: 88px;
+        border-radius: 50%;
+        background: #f3f0ff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.25rem auto;
+        font-size: 2.4rem;
+    }
+
+    .popup-cert-title {
+        font-size: 2rem;
+        font-weight: 800;
+        color: #5b21b6;
+        margin-bottom: 0.5rem;
+        letter-spacing: -0.5px;
+    }
+
+    .popup-cert-subtitle {
+        color: #475569;
+        font-size: 1rem;
+        margin-bottom: 0.25rem;
+    }
+
+    .popup-cert-desc {
+        color: #334155;
+        font-size: 1.05rem;
+        margin-bottom: 1.6rem;
+    }
+
+    .cert-card {
+        border: 1.5px solid #dbe4f0;
+        border-radius: 18px;
+        overflow: hidden;
+        background: white;
+        display: flex;
+        align-items: stretch;
+        margin-bottom: 1.5rem;
+        text-align: left;
+        position: relative;
+    }
+
+    .cert-card-left-border {
+        width: 10px;
+        background: linear-gradient(180deg, #a78bfa, #7c3aed);
+        flex-shrink: 0;
+    }
+
+    .cert-card-content {
+        display: flex;
+        width: 100%;
+    }
+
+    .cert-card-main {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1.25rem;
+    }
+
+    .cert-badge-icon {
+        width: 72px;
+        height: 72px;
+        border-radius: 50%;
+        background: #fff7d6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 2.4rem;
+        flex-shrink: 0;
+    }
+
+    .cert-card-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .cert-type-pill {
+        display: inline-block;
+        background: #ede9fe;
+        color: #6d28d9;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        margin-bottom: 0.6rem;
+    }
+
+    .cert-event-title {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #334155;
+        line-height: 1.2;
+        margin-bottom: 0.45rem;
+    }
+
+    .cert-event-text {
+        color: #64748b;
+        font-size: 0.96rem;
+        line-height: 1.5;
+    }
+
+    .cert-card-side {
+        width: 180px;
+        border-left: 1px solid #e2e8f0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 1.25rem;
+        background: #fafcff;
+    }
+
+    .cert-side-label {
+        color: #64748b;
+        font-size: 0.82rem;
+        margin-bottom: 0.35rem;
+    }
+
+    .cert-side-date {
+        color: #475569;
+        font-size: 0.9rem;
+        font-weight: 700;
+    }
+
+    .cert-buttons {
+        display: flex;
+        justify-content: center;
+        gap: 1rem;
+        margin-bottom: 1.4rem;
+        flex-wrap: wrap;
+    }
+
+    .btn-cert-outline {
+        border: 1.5px solid #c4b5fd;
+        background: white;
+        color: #4f46e5;
+        border-radius: 12px;
+        padding: 0.85rem 1.5rem;
+        font-weight: 700;
+        min-width: 220px;
+        transition: 0.2s ease;
+        cursor: pointer;
+    }
+
+        .btn-cert-outline:hover {
+            background: #f5f3ff;
+        }
+
+    .btn-cert-solid {
+        border: none;
+        background: linear-gradient(135deg, #4f46e5, #2563eb);
+        color: white;
+        border-radius: 12px;
+        padding: 0.85rem 1.5rem;
+        font-weight: 700;
+        min-width: 220px;
+        transition: 0.2s ease;
+        cursor: pointer;
+    }
+
+        .btn-cert-solid:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(79, 70, 229, 0.25);
+        }
+
+    .cert-note {
+        background: #f8fafc;
+        border-radius: 14px;
+        padding: 1rem 1.2rem;
+        display: flex;
+        gap: 0.8rem;
+        align-items: flex-start;
+        text-align: left;
+        border: 1px solid #e2e8f0;
+    }
+
+    .cert-note-icon {
+        color: #4f46e5;
+        font-size: 1.1rem;
+        margin-top: 2px;
+    }
+
+    .cert-note-text {
+        color: #64748b;
+        font-size: 0.9rem;
+        line-height: 1.5;
+    }
+
+    .votify-dialog-ranking-manual {
+        border-radius: 16px !important;
+        overflow: hidden !important;
+        border: none !important;
+    }
+        /* Quitar fondo diferente al título */
+        .votify-dialog-ranking-manual .rz-dialog-titlebar {
+            background-color: white !important;
+            border-bottom: none !important;
+            padding: 1.5rem 1.5rem 0.5rem 1.5rem !important;
+        }
+
+        .votify-dialog-ranking-manual .rz-dialog-title {
+            font-size: 1.5rem !important;
+            font-weight: 700 !important;
+        }
+
+</style>
+<div class="app-zoom-layout">
+    <div class="top-nav-bar">
+        <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+            <div class="votify-logo-circle logo-small">
+                <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+            </div>
+            <span>Votify</span>
+        </div>
+        <div class="top-nav-separator"></div>
+        <div class="top-nav-context">
+            <div class="d-flex align-items-center flex-wrap gap-3">
+                <h1 class="top-nav-title mb-0">@(nombreEvento ?? "Cargando evento...")</h1>
+                @if (inscripcionActual != null)
+                {
+                    <span class="badge" style="background: var(--primary-violet); color: white; padding: 6px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; margin-top: 4px; align-self: center;">
+                        ROL: @inscripcionActual.rol
+                    </span>
+                }
+            </div>
+            <p class="top-nav-description mb-0 mt-2" style="color: #cbd5e1; font-size: 0.85rem; font-weight: 500; opacity: 0.9;">
+                @if (inscripcionActual?.rol == RolDTO.Administrador)
+                {
+                    <span>Gestión total del evento. Administre categorías, proyectos y configuraciones globales.</span>
+                }
+                else if (inscripcionActual?.rol == RolDTO.Jurado)
+                {
+                    <span>Panel de evaluación. Explore los proyectos y emita sus valoraciones.</span>
+                }
+                else if (inscripcionActual?.rol == RolDTO.Participante)
+                {
+                    <span>Bienvenido. Explore las categorías y presente su proyecto.</span>
+                }
+                else
+                {
+                    <span>Vista de espectador. Explore los proyectos participantes y siga el progreso del evento.</span>
+                }
+            </p>
+        </div>
+        <div class="top-nav-actions">
+            <RadzenButton Icon="help_outline" class="btn-action-light" Click="@AbrirGuiaPaginaEvento" Style="border-radius: 50%; width: 44px; height: 44px; padding: 0;" />
+            <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+                <Template>
+                    <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                        @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                        {
+                            <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                        }
+                        @if (tieneNotificaciones)
+                        {
+                            <div class="notification-dot"></div>
+                        }
+                    </div>
+                </Template>
+                <ChildContent>
+                    <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                    <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+                </ChildContent>
+            </RadzenProfileMenu>
+            <RadzenButton Text="Volver" Icon="arrow_back" class="btn-action-light" Click="@(() => Nav.NavigateTo($"/inicio"))" />
+        </div>
+    </div>
+    <div class="event-layout">
+        <div class="main-container flex-grow-1" style="min-width: 0;">
+            <div class="content-wrapper">
+                @* --- Tarjeta de advertencia para participante no verificado --- *@
+                @if (esParticipanteNoVerificado)
+                {
+                    <div class="mb-4 fade-in" style="background: linear-gradient(90deg,#ef4444,#dc2626); color: white; padding: 1.25rem 1.5rem; display:flex; gap:12px; align-items:flex-start; border-radius: 20px; box-shadow: 0 8px 20px rgba(239, 68, 68, 0.2);">
+                        <div style="flex-shrink:0; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background: rgba(255,255,255,0.12); border-radius:12px;">
+                            <RadzenIcon Icon="close" Style="font-size:20px; color:white;" />
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-1" style="margin:0; color:white;">Participación pendiente de verificación</h5>
+                            <p class="mb-0" style="color:rgba(255,255,255,0.95);">
+                                @(miProyecto != null
+                                                            ? "Tu proyecto aún no ha sido aprobado por el administrador. No aparecerá en la página del evento y no podrá participar hasta que sea verificado."
+                                                            : "Te has registrado como participante. Puedes registrar un proyecto, pero necesitará ser aprobado por un administrador para poder participar en el evento.")
+                            </p>
+                            @if (miProyecto != null)
+                            {
+                                <div class="d-flex justify-content-end mt-0">
+                                    <RadzenButton Text="Ver mi proyecto"
+                                                    Icon="visibility"
+                                                    Click="@(() => Nav.NavigateTo($"evento/{eventoActual.eventoId}/proyecto/{miProyecto.proyectoId}"))"
+                                                    Style="background: rgba(255, 255, 255, 0.15); color: white; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 12px; padding: 4px 16px; text-transform: none; font-weight: 500;"
+                                                    class="btn-ver-proyecto" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(descripcionEvento))
+                {
+                    <RadzenCard class="card-custom rz-mb-6 fade-in" Style="padding: 1.5rem; border: none; background: #ede9fe !important; border-radius: 20px; box-shadow: 0 8px 20px rgba(116, 105, 182, 0.12);">
+                        <div class="d-flex flex-column gap-3">
+                            <div class="d-flex align-items-center gap-2">
+                                <RadzenIcon Icon="info" Style="font-size: 22px; color: var(--primary-violet);" />
+                                <h5 class="fw-bold mb-0" style="color: var(--primary-violet); letter-spacing: -0.3px;">Sobre este evento</h5>
+                            </div>
+                            <div style="background: #f5f3ff; padding: 1.25rem; border-radius: 14px; border: 1px solid #ddd6fe;">
+                                <p class="mb-0" style="color: #4b5563; line-height: 1.7; font-size: 1.05rem; font-weight: 500;">
+                                    @descripcionEvento
+                                </p>
+                            </div>
+                        </div>
+                    </RadzenCard>
+                }
+                @* --- Banner de Certificados --- *@
+                @if (eventoHaFinalizado && certificadosNuevos != null && certificadosNuevos.Any())
+                {
+                    <RadzenCard class="fade-in mb-4" Style="padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: linear-gradient(135deg, #2563eb, #06b6d4); color: white; border-radius: 16px; border: none; box-shadow: 0 10px 25px rgba(37,99,235,0.2);">
+                        <div class="d-flex align-items-center gap-3">
+                            <div style="background: rgba(255, 255, 255, 0.2); border-radius: 12px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <RadzenIcon Icon="workspace_premium" Style="font-size: 26px; color: white;" />
+                            </div>
+                            <div>
+                                <h6 class="fw-bold mb-0" style="color: white; font-size: 1.1rem; text-shadow: 0 1px 2px rgba(0,0,0,0.1);">¡Tu certificado ya está disponible!</h6>
+                                <p class="mb-0" style="font-size: 0.95rem; color: rgba(255, 255, 255, 0.9);">El evento ha concluido y puedes acceder a tu certificado generado.</p>
+                            </div>
+                        </div>
+                        <RadzenButton Text="Ir a Mis Certificados" Icon="arrow_forward" Style="background: white !important; color: #2563eb !important; border-radius: 12px; padding: 0.6rem 1.2rem; font-weight: 700; border: none; box-shadow: 0 4px 10px rgba(0,0,0,0.1);" Click="@(() => Nav.NavigateTo($"/perfil/{usuarioLogeado?.usuarioId}?tab=certificados"))" />
+                    </RadzenCard>
+                }
+                @* --- Banner de resultados para participantes --- *@
+                @if (inscripcionActual?.rol == RolDTO.Participante && miProyecto != null && votosRecibidos > 0)
+                {
+                    <div class="fade-in rz-mb-4" style="background: linear-gradient(135deg, #f5f3ff, #ede9fe); border: 1.5px solid #c4b5fd; border-radius: 20px; padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem;">
+                        <div class="d-flex align-items-center gap-3">
+                            <div style="background: var(--primary-violet); border-radius: 12px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                <RadzenIcon Icon="analytics" Style="font-size: 24px; color: white;" />
+                            </div>
+                            <div>
+                                <p class="fw-bold mb-0" style="color: var(--primary-violet); font-size: 1.05rem;">¡Resultados disponibles!</p>
+                                <p class="mb-0 text-muted" style="font-size: 0.88rem;">Haz clic para ver el análisis detallado de tu proyecto.</p>
+                            </div>
+                        </div>
+                        <RadzenButton Text="Ver mi dashboard del evento" Icon="chevron_right" IconPosition="IconPosition.Right"
+                                      class="btn-action-violet" Style="white-space: nowrap; border-radius: 12px; padding: 0.6rem 1.2rem;"
+                                      Click="@(() => Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?tab=dashboards&proyectoId={miProyecto!.proyectoId}"))" />
+                    </div>
+                }
+
+                @* --- Dashboard de Resumen --- *@
+                <div class="row mb-4 fade-in">
+                    <!-- Columna Resumen Evento -->
+                    <div class="col-md-4 d-flex flex-column gap-4 mb-3 mb-md-0">
+                        <RadzenCard class="card-custom h-100 p-4" Style="border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.06);">
+                            <h5 class="fw-bold mb-4" style="color: var(--primary-violet);"><RadzenIcon Icon="event_note" Style="font-size: 20px; margin-right: 8px; vertical-align: middle;" /> Resumen del Evento</h5>
+                            <div class="d-flex flex-column gap-3">
+                                <div class="d-flex align-items-start gap-3">
+                                    <RadzenIcon Icon="calendar_today" Style="color: #64748b; font-size: 24px;" />
+                                    <div>
+                                        <span style="font-size: 0.85rem; color: #94a3b8; display: block; font-weight: 600; text-transform: uppercase;">Fechas</span>
+                                        <span style="font-size: 0.95rem; color: #334155; font-weight: 500;">@(eventoActual?.fechaHoraInicio.ToLocalTime().ToString("dd/MM/yyyy HH:mm")) - @(eventoActual?.fechaHoraFin.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-start gap-3">
+                                    <RadzenIcon Icon="info" Style="color: #64748b; font-size: 24px;" />
+                                    <div>
+                                        <span style="font-size: 0.85rem; color: #94a3b8; display: block; font-weight: 600; text-transform: uppercase;">Estado</span>
+                                        @if (eventoHaFinalizado)
+                                        {
+                                            <span style="font-size: 0.85rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 6px 12px; border-radius: 8px; width: fit-content; display: flex; align-items: center; gap: 4px;">
+                                                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background-color: #94a3b8;"></span>Finalizado
+                                            </span>
+                                        }
+                                        else if (eventoHaComenzado)
+                                        {
+                                            <span style="font-size: 0.85rem; font-weight: 700; color: #059669; background: #d1fae5; padding: 6px 12px; border-radius: 8px; width: fit-content; display: flex; align-items: center; gap: 4px;">
+                                                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background-color: #10b981;"></span>En curso
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <span style="font-size: 0.85rem; font-weight: 700; color: #2563eb; background: #eff6ff; padding: 6px 12px; border-radius: 8px; width: fit-content; display: flex; align-items: center; gap: 4px;">
+                                                <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background-color: #3b82f6;"></span>Programado
+                                            </span>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-start gap-3">
+                                    <RadzenIcon Icon="groups" Style="color: #64748b; font-size: 24px;" />
+                                    <div>
+                                        <span style="font-size: 0.85rem; color: #94a3b8; display: block; font-weight: 600; text-transform: uppercase;">Inscritos</span>
+                                        <span style="font-size: 1.1rem; color: #334155; font-weight: 700;">@(todosLosProyectosVerificados?.Count() ?? 0) proyectos</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex align-items-start gap-3 mt-2">
+                                    <RadzenIcon Icon="how_to_vote" Style="color: #64748b; font-size: 24px;" />
+                                    <div>
+                                        <span style="font-size: 0.85rem; color: #94a3b8; display: block; font-weight: 600; text-transform: uppercase;">Votaciones Activas</span>
+                                        <span style="font-size: 1.1rem; color: var(--primary-teal); font-weight: 700;">@cantidadVotacionesActivas</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </RadzenCard>
+                    </div>
+
+                    <!-- Columna Resultados en tiempo real -->
+                    <div class="col-md-8">
+                        <RadzenCard class="card-custom h-100 p-4" Style="border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.06);">
+                            <div class="d-flex justify-content-between align-items-center mb-4">
+                                <h5 class="fw-bold mb-0" style="color: var(--primary-blue);"><RadzenIcon Icon="bar_chart" Style="font-size: 20px; margin-right: 8px; vertical-align: middle;" /> Resultados en tiempo real</h5>
+                                <div class="d-flex align-items-center gap-3">
+                                    <RadzenButton Text="Ver ranking completo" Icon="leaderboard" class="btn-action-violet"
+                                                  Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/ranking/{(selectedCategoriaId.HasValue ? selectedCategoriaId.Value.ToString() : (listaCategorias?.FirstOrDefault()?.categoriaId.ToString() ?? ""))}{(selectedVotacionId.HasValue ? $"?votacionId={selectedVotacionId.Value}" : "")}"))"
+                                                  Style="border-radius: 12px; padding: 0.5rem 1rem; font-weight: 600;"
+                                                  Disabled="@(listaCategorias == null || !listaCategorias.Any())" />
+                                    @if (isDashboardLoading)
+                                    {
+                                        <RadzenIcon Icon="sync" class="spin" Style="color: var(--primary-cyan); font-size: 20px;" />
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="row h-100" style="min-height: 300px;">
+                                <!-- Lista de categorías (Izquierda) -->
+                                <div class="col-md-4 border-end d-flex flex-column" style="border-color: #e2e8f0 !important;">
+                                    <div class="d-flex flex-column gap-2 pe-2" style="overflow-y: auto; max-height: 280px; flex: 1;">
+                                        @if (listaCategorias != null)
+                                        {
+                                            @foreach (var cat in listaCategorias)
+                                            {
+                                                <button class="btn text-start d-flex justify-content-between align-items-center"
+                                                        @onclick="() => OnCategoriaChange(cat.categoriaId)"
+                                                        style="padding: 0.75rem 1rem; border-radius: 12px; transition: all 0.2s; border: 1px solid @(selectedCategoriaId == cat.categoriaId ? "#c4b5fd" : "transparent"); background: @(selectedCategoriaId == cat.categoriaId ? "#f5f3ff" : "transparent");">
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <RadzenIcon Icon="category" Style="@($"font-size: 18px; color: {(selectedCategoriaId == cat.categoriaId ? "#7c3aed" : "#64748b")};")" />
+                                                        <span style="font-weight: @(selectedCategoriaId == cat.categoriaId ? "700" : "500"); color: @(selectedCategoriaId == cat.categoriaId ? "#7c3aed" : "#475569"); font-size: 0.9rem;">
+                                                            @cat.nombre
+                                                        </span>
+                                                    </div>
+                                                    @if (selectedCategoriaId == cat.categoriaId)
+                                                    {
+                                                        <RadzenIcon Icon="chevron_right" Style="color: #7c3aed; font-size: 18px;" />
+                                                    }
+                                                </button>
+                                            }
+                                        }
+                                    </div> 
+
+                                    @if (inscripcionActual?.rol == RolDTO.Jurado)
+                                    {
+                                        <div class="mt-3 pt-3" style="border-top: 1px solid #e2e8f0;">
+                                            <RadzenButton Text="Establecer ranking manual"
+                                                            Icon="edit_note"
+                                                            ButtonStyle="ButtonStyle.Secondary"
+                                                            Variant="Variant.Outlined"
+                                                            Disabled="@(!algunaVotacionFinalizada || eventoActual.estadoFinalizado)"
+                                                            Click="@AbrirDialogRankingManual"
+                                                            Style="width: 100%; border-radius: 12px;" />
+                                        </div>
+                                    }
+                                </div>
+
+                                <!-- Panel de Votación y Ranking (Derecha) -->
+                                <div class="col-md-8 ps-md-4">
+                                    @if (selectedCategoriaId.HasValue)
+                                    {
+                                        <div class="mb-3">
+                                            <RadzenDropDown TValue="int?" Data="@votacionesFiltradas" ValueProperty="votacionId" TextProperty="nombre"
+                                                            Placeholder="Selecciona una votación..."
+                                                            Value="@selectedVotacionId" Change="@OnVotacionChange" Style="width: 100%; border-radius: 12px;" Disabled="@(votacionesFiltradas == null || !votacionesFiltradas.Any())" />
+                                        </div>
+                                    }
+
+                                    @if (selectedVotacionId.HasValue && resultadosTiempoReal != null && resultadosTiempoReal.Any())
+                                    {
+                                        var maxVotos = resultadosTiempoReal.Max(r => r.Votos);
+                                        var totalVotos = resultadosTiempoReal.Sum(r => r.Votos);
+                                        <div style="max-height: 280px; overflow-y: auto; padding-right: 5px;">
+                                            <table class="table table-borderless align-middle mb-0">
+                                                <thead style="position: sticky; top: 0; background: white; z-index: 1; border-bottom: 1px solid #e2e8f0;">
+                                                    <tr>
+                                                        <th style="color: #64748b; font-size: 0.75rem; text-transform: uppercase; font-weight: 700; width: 60px;">Ranking</th>
+                                                        <th style="color: #64748b; font-size: 0.75rem; text-transform: uppercase; font-weight: 700;">Proyecto</th>
+                                                        <th style="color: #64748b; font-size: 0.75rem; text-transform: uppercase; font-weight: 700; text-align: right; width: 150px;">Votos</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+
+                                                    @{
+                                                        var totalMetrica = resultadosTiempoReal.Sum(r => r.Votos);
+                                                    }
+
+                                                    @foreach (var res in resultadosTiempoReal.Select((v, i) => new { Item = v, Index = i }))
+                                                    {
+                                                        var porcentaje = totalMetrica > 0 ? (res.Item.Votos * 100 / totalMetrica) : 0;
+
+                                                        <tr style="border-bottom: 1px solid #f1f5f9;">
+                                                            <td style="padding: 0.75rem 0;">
+                                                                <div style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.85rem; background: @(res.Index == 0 ? "#fef3c7" : (res.Index == 1 ? "#f1f5f9" : (res.Index == 2 ? "#ffedd5" : "transparent"))); color: @(res.Index == 0 ? "#d97706" : (res.Index == 1 ? "#64748b" : (res.Index == 2 ? "#c2410c" : "#94a3b8")));">
+                                                                    @(res.Index + 1)
+                                                                </div>
+                                                            </td>
+                                                            <td style="font-weight: 600; color: #334155; font-size: 0.9rem;">
+                                                                @res.Item.Titulo
+                                                                @if (res.Item.EsMiProyecto)
+                                                                {
+                                                                    <span class="badge" style="background: #7c3aed; color: white; margin-left: 6px; font-size: 0.65rem; border-radius: 4px; padding: 3px 6px;">TÚ</span>
+                                                                }
+                                                            </td>
+                                                            <td style="text-align: right;">
+                                                                <div class="d-flex align-items-center justify-content-end gap-2">
+                                                                    @if (modoVotacionActual == 2)
+                                                                    {
+                                                                        <span style="font-weight: 700; color: #334155; font-size: 0.95rem;">
+                                                                            @res.Item.Votos.ToString("F1")
+                                                                            <span style="font-weight: 400; color: #94a3b8; font-size: 0.85rem;">/10</span>
+                                                                        </span>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <span style="font-weight: 600; color: #475569; font-size: 0.85rem;">
+                                                                            @(modoVotacionActual == 0
+                                                                                                                                            ? $"{(int)res.Item.Votos}"
+                                                                                                                                            : $"{res.Item.Votos:F1}")
+                                                                <span style="color: #94a3b8;">(@Math.Round(porcentaje)%)</span>
+                                                            </span>
+                                                            @if (res.Index == 0)
+                                                                        {
+                                                                            <div style="width: 60px; height: 6px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
+                                                                                <div style="height: 100%; width: @(Math.Round(porcentaje))%; background: linear-gradient(135deg, #fbbf24, #f59e0b); border-radius: 4px;"></div>
+                                                                            </div>
+                                                                        }
+                                                                        else if (res.Index == 1)
+                                                                        {
+                                                                            <div style="width: 60px; height: 6px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
+                                                                                <div style="height: 100%; width: @(Math.Round(porcentaje))%; background: linear-gradient(135deg, #94a3b8, #64748b); border-radius: 4px;"></div>
+                                                                            </div>
+                                                                        }
+                                                                        else if (res.Index == 2)
+                                                                        {
+                                                                            <div style="width: 60px; height: 6px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
+                                                                                <div style="height: 100%; width: @(Math.Round(porcentaje))%; background: linear-gradient(135deg, #cd7f32, #a0522d); border-radius: 4px;"></div>
+                                                                            </div>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <div style="width: 60px; height: 6px; background: #f1f5f9; border-radius: 4px; overflow: hidden;">
+                                                                                <div style="height: 100%; width: @(Math.Round(porcentaje))%; background: #2563eb; border-radius: 4px;"></div>
+                                                                            </div>
+                                                                        }
+                                                                    }
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+                                    else if (selectedVotacionId.HasValue && (!resultadosTiempoReal?.Any() ?? true))
+                                    {
+                                        <div class="text-center p-4 text-muted" style="font-size: 0.95rem;">
+                                            Aún no hay votos registrados.
+                                        </div>
+                                    }
+                                    else if (selectedCategoriaId.HasValue && (!votacionesFiltradas?.Any() ?? true))
+                                    {
+                                        <div class="text-center p-4 text-muted" style="font-size: 0.95rem; background: #f8fafc; border-radius: 12px; border: 1px dashed #cbd5e1;">
+                                            No hay votaciones con resultados públicos.
+                                        </div>
+                                    }
+                                    else if (!selectedCategoriaId.HasValue)
+                                    {
+                                        <div class="text-center p-5 text-muted d-flex flex-column align-items-center justify-content-center h-100">
+                                            <RadzenIcon Icon="swipe_left" Style="font-size: 32px; color: #cbd5e1; margin-bottom: 10px;" />
+                                            <span style="font-size: 0.95rem;">Selecciona una categoría de la lista para ver los resultados.</span>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </RadzenCard>
+                    </div>
+                </div>
+
+                @* --- Panel de Alertas de Votaciones --- *@
+                @if (eventoHaComenzado)
+                {
+                    <div class="row mb-4 fade-in">
+                        <div class="col-12">
+                            <RadzenCard class="card-custom p-4" Style="border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.06); border-left: 4px solid var(--primary-cyan);">
+                                <div class="d-flex align-items-center mb-3">
+                                    <RadzenIcon Icon="notifications_active" Style="font-size: 22px; color: var(--primary-cyan); margin-right: 10px;" />
+                                    <h5 class="fw-bold mb-0" style="color: var(--primary-blue);">Alertas de Votaciones</h5>
+                                </div>
+                                @if (alertasVotaciones != null && alertasVotaciones.Any())
+                                {
+                                    <div class="d-flex flex-column gap-2">
+                                        @foreach (var alerta in alertasVotaciones)
+                                        {
+                                            <div class="p-3" style="background: @(alerta.tipo == "Pausada" ? "#fffbeb" : "#f0fdf4"); border-radius: 12px; border: 1px solid @(alerta.tipo == "Pausada" ? "#fde68a" : "#bbf7d0"); display: flex; align-items: center; gap: 12px;">
+                                                <div style="width: 36px; height: 36px; border-radius: 50%; background: @(alerta.tipo == "Pausada" ? "#fef3c7" : "#dcfce3"); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                                    <RadzenIcon Icon="@(alerta.tipo == "Pausada" ? "pause_circle" : "play_circle")" Style="@($"font-size: 20px; color: {(alerta.tipo == "Pausada" ? "#d97706" : "#16a34a")};")" />
+                                                </div>
+                                                <div class="flex-grow-1">
+                                                    <span style="font-weight: 600; color: #334155; font-size: 0.95rem;">@alerta.mensaje</span>
+                                                    <span class="d-block mt-1" style="font-size: 0.8rem; color: #64748b;">@alerta.fechaCreacion.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="text-center p-4 text-muted" style="background: #f8fafc; border-radius: 12px; border: 1px dashed #cbd5e1;">
+                                        <RadzenIcon Icon="done_all" Style="font-size: 24px; color: #94a3b8; margin-bottom: 8px;" />
+                                        <p class="mb-0" style="font-size: 0.95rem;">No hay alertas recientes sobre el estado de las votaciones.</p>
+                                    </div>
+                                }
+                            </RadzenCard>
+                        </div>
+                    </div>
+                }
+
+                @* --- Panel de Gestión Superior --- *@
+                <RadzenCard class="card-custom rz-p-6 rz-mb-6 fade-in">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h3 class="fw-bold">Proyectos Inscritos</h3>
+                        <div class="d-flex gap-3 align-items-center">
+                            <div class="search-container-custom d-flex align-items-center px-3 py-1" style="min-width: 300px;">
+                                <RadzenIcon Icon="search" Style="color: #64748b; font-size: 20px; margin-right: 10px;" />
+                                <RadzenTextBox Placeholder="Buscar proyecto por nombre..."
+                                               Value="@searchQuery"
+                                               @oninput="@(args => searchQuery = args.Value.ToString())"
+                                               class="rz-w-100"
+                                               Style="border: none !important; background: transparent !important; box-shadow: none !important;" />
+                            </div>
+                            @if (inscripcionActual?.rol == RolDTO.Participante)
+                            {
+                                <RadzenButton Text="Añadir Proyecto"
+                                              Icon="add_circle_outline"
+                                              Disabled="@(eventoHaComenzado)"
+                                              class="btn-action-blue"
+                                              Click="@ManejarClickCreacionProyecto" />
+                            }
+                        </div>
+                    </div>
+                    @if (eventoHaFinalizado)
+                    {
+                        <div class="d-flex align-items-center mb-4 px-4 py-3" style="border-radius: 12px; border: 1px solid #cbd5e1; background-color: #f8fafc; color: #475569;">
+                            <RadzenIcon Icon="event_busy" class="rz-me-3" Style="font-size: 26px; color: #64748b;" />
+                            <div>
+                                <h5 class="mb-1 fw-bold" style="color: #334155;">Evento finalizado</h5>
+                                <p class="mb-0" style="font-size: 0.95rem;">El evento ha concluido. No se pueden realizar modificaciones en los proyectos.</p>
+                            </div>
+                        </div>
+                    }
+
+                    @if (eventoHaComenzado && !eventoHaFinalizado)
+                    {
+                        <div class="alert alert-info d-flex align-items-center mb-4" style="border-radius: 12px; border: 1px solid #bae6fd; background-color: #f0f9ff; color: #0369a1;">
+                            <RadzenIcon Icon="info" class="rz-me-3" Style="font-size: 24px; color: #0ea5e9;" />
+                            <div>
+                                <h5 class="mb-1 fw-bold" style="color: #0c4a6e;">Registro cerrado</h5>
+                                <p class="mb-0">El evento ya ha comenzado y no se permiten nuevos registros de proyectos.</p>
+                            </div>
+                        </div>
+                    }
+
+                    @if (todosLosProyectosVerificados == null)
+                    {
+                        <p><em>Cargando proyectos...</em></p>
+                    }
+                    else if (!ProyectosFiltrados.Any())
+                    {
+                        <div class="alert alert-info">@(string.IsNullOrEmpty(searchQuery) ? "Aún no hay proyectos inscritos en este evento." : "No se han encontrado proyectos que coincidan con la búsqueda.")</div>
+                    }
+                    else
+                    {
+                        <div class="proyectos-carousel">
+                            @foreach (var proyecto in ProyectosFiltrados)
+                            {
+                                <div class="proyecto-item-container">
+                                    <div class="proyecto-card" @onclick="@(() => Nav.NavigateTo($"/evento/{eventoId}/proyecto/{proyecto.proyectoId}"))" style="position: relative;">
+                                        @if (proyecto.usuarioId == usuarioLogeado?.usuarioId)
+                                        {
+                                            <span class="badge" style="position: absolute; top: 12px; right: 12px; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; padding: 6px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; z-index: 10; box-shadow: 0 4px 10px rgba(0,0,0,0.15);">
+                                                TU PROYECTO
+                                            </span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(proyecto.urlPortada))
+                                        {
+                                            <img src="@proyecto.urlPortada" alt="Portada de @proyecto.Titulo" class="proyecto-portada" />
+                                        }
+                                        else
+                                        {
+                                            <div class="proyecto-portada d-flex align-items-center justify-content-center bg-light">
+                                                <RadzenIcon Icon="image" Style="font-size: 3rem; color: #cbd5e1;" />
+                                            </div>
+                                        }
+                                        <div class="proyecto-content">
+                                            <h4 class="proyecto-titulo">@proyecto.Titulo</h4>
+                                            <p class="proyecto-desc">@proyecto.Descripcion</p>
+                                            <div class="proyecto-autor">
+                                                Por @(proyecto.Usuario?.nombre ?? "Autor Desconocido")
+                                            </div>
+                                            <div class="d-flex flex-wrap gap-2 mt-auto">
+                                                @if (proyecto.Categorias != null && proyecto.Categorias.Any())
+                                                {
+                                                    @foreach (var cat in proyecto.Categorias)
+                                                    {
+                                                        <span class="pill-categoria">@cat.nombre</span>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    <span class="pill-categoria" style="opacity: 0.5;">Sin categorías</span>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </RadzenCard>
+                @* --- Sección de Categorías --- *@
+                <RadzenCard class="card-custom rz-p-6 rz-mb-6 fade-in">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h3 class="fw-bold">Categorías de Votación</h3>
+                    </div>
+                    @if (eventoHaFinalizado)
+                    {
+                        <div class="d-flex align-items-center mb-4 px-4 py-3" style="border-radius: 12px; border: 1px solid #cbd5e1; background-color: #f8fafc; color: #475569;">
+                            <RadzenIcon Icon="how_to_vote" class="rz-me-3" Style="font-size: 26px; color: #64748b;" />
+                            <div>
+                                <h5 class="mb-1 fw-bold" style="color: #334155;">Votaciones cerradas</h5>
+                                <p class="mb-0" style="font-size: 0.95rem;">El evento ha finalizado y ya no es posible acceder a las votaciones. Puedes consultar los rankings directamente.</p>
+                            </div>
+                        </div>
+                    }
+
+                    @if (listaCategorias == null)
+                    {
+                        <p><em>Cargando categorías...</em></p>
+                    }
+                    else if (!listaCategorias.Any())
+                    {
+                        <div class="alert alert-info">Aún no hay categorías en este evento.</div>
+                    }
+                    else
+                    {
+                        <div class="row">
+                            @foreach (var categoria in listaCategorias)
+                            {
+                                <div class="col-md-4 mb-4 d-flex">
+                                    <RadzenCard class="categoria-card p-4 hover-lift d-flex flex-column w-100" Style="border-top: 4px solid var(--primary-cyan); transition: all 0.2s; cursor: pointer; min-height: 340px;">
+                                        <!-- Encabezado: nombre e icono -->
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <div>
+                                                <h5 class="fw-bold mb-1" style="color: var(--primary-blue);">@categoria.nombre</h5>
+                                                <p class="text-muted small mb-0">@(ObtenerTotalProyectos(categoria.categoriaId)) proyectos inscritos</p>
+                                            </div>
+                                            <RadzenIcon Icon="emoji_events" Style="font-size: 28px; color: var(--primary-teal); flex-shrink: 0; margin-left: 8px;" />
+                                        </div>
+                                        <!-- Descripcion con scroll pegado al borde derecho -->
+                                        <div style="max-height: 130px; overflow-y: auto; margin-top: 8px; padding-right: 2px;">
+                                            <p class="text-muted small mb-0" style="padding-right: 6px;">@categoria.descripcion</p>
+                                        </div>
+
+                                        <div class="card-footer-action mt-auto pt-3 d-flex flex-column gap-2">
+                                            <RadzenButton Text="Votar en esta categoría"
+                                                          Icon="how_to_vote"
+                                                          Variant="Variant.Outlined"
+                                                          class="btn-action-violet w-100"
+                                                          Click="@(() => IrAVotacionDetalle(categoria.categoriaId))"
+                                                          @onclick:stopPropagation="true"
+                                                          Disabled="@(eventoHaFinalizado || esParticipanteNoVerificado)" />
+                                        </div>
+                                    </RadzenCard>
+                                </div>
+                            }
+                        </div>
+                    }
+                </RadzenCard>
+            </div>
+        </div>
+    </div>
+</div>
+@code {
+    [Parameter] public int eventoId { get; set; }
+
+    [SupplyParameterFromQuery]
+    public int? votacionId { get; set; }
+
+    private bool popupCertificadosMostrado = false;
+
+    private EventoDTO eventoActual;
+    private List<CertificadoDTO> certificadosNuevos;
+    private string searchQuery = "";
+    private IEnumerable<ProyectoDTO> ProyectosFiltrados =>
+        todosLosProyectosVerificados == null
+            ? Enumerable.Empty<ProyectoDTO>()
+            : (string.IsNullOrWhiteSpace(searchQuery)
+                ? todosLosProyectosVerificados
+                : todosLosProyectosVerificados.Where(p => p.Titulo.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)));
+    private string nombreEvento;
+    private string descripcionEvento;
+    private int modoVotacionActual = 0;
+    private List<CategoriaDTO> listaCategorias;
+    private List<ProyectoDTO> todosLosProyectosVerificados;
+    private List<ProyectoDTO> todosLosProyectos;
+    private UsuarioDTO usuarioLogeado;
+    private InscripcionDTO inscripcionActual;
+    private bool tieneNotificaciones = false;
+    private bool eventoHaComenzado = false;
+    private bool eventoHaFinalizado = false;
+    private bool isDisposed = false;
+    private int votosRecibidos = 0;
+    private ProyectoDTO? miProyecto => todosLosProyectos?.FirstOrDefault(p => p.usuarioId == usuarioLogeado?.usuarioId);
+    private bool esParticipanteNoVerificado => inscripcionActual?.rol == RolDTO.Participante && inscripcionActual?.verificado == false;
+    private bool algunaVotacionFinalizada = false;
+
+    // --- Dashboard Variables ---
+    private int? selectedCategoriaId;
+    private int? selectedVotacionId;
+    private bool isDashboardLoading = false;
+    private List<VotacionDTO> votacionesFiltradas = new();
+    private List<RankingItemDTO> resultadosTiempoReal = new();
+
+    public class RankingItemDTO
+    {
+        public int ProyectoId { get; set; }
+        public string Titulo { get; set; }
+        public double Votos { get; set; }
+        public bool EsMiProyecto { get; set; }
+    }
+
+    private List<NotificacionDTO> alertasVotaciones = new();
+    private int cantidadVotacionesActivas = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await IServicio.ObtenerUsuarioLogeado();
+            EventoDTO evento = await IServicio.ObtenerEventoPorIdAsync(eventoId);
+            eventoActual = evento;
+            nombreEvento = evento.nombre;
+            descripcionEvento = evento.descripcion;
+            eventoHaComenzado = evento.fechaHoraInicio <= DateTime.UtcNow;
+            eventoHaFinalizado = evento.estadoFinalizado || evento.fechaHoraFin <= DateTime.UtcNow;
+            listaCategorias = await IServicio.ObtenerCategoriasPorEventoAsync(eventoId);
+            todosLosProyectosVerificados = await IServicio.ObtenerProyectosVerificadosPorEventoAsync(eventoId);
+            todosLosProyectos = await IServicio.ObtenerProyectosPorEventoAsync(eventoId);
+
+            cantidadVotacionesActivas = 0;
+            if (listaCategorias != null)
+            {
+                foreach (var cat in listaCategorias)
+                {
+                    var votaciones = await IServicio.ObtenerVotacionesPorCategoriaAsync(cat.categoriaId);
+                    if (votaciones != null)
+                    {
+                        cantidadVotacionesActivas += votaciones.Count(v => !v.pausada && v.fechaHoraInicio <= DateTime.UtcNow && v.fechaHoraFin >= DateTime.UtcNow);
+                        if (!algunaVotacionFinalizada)
+                            algunaVotacionFinalizada = votaciones.Any(v => v.fechaHoraFin < DateTime.UtcNow);
+                    }
+                }
+            }
+
+            if (usuarioLogeado != null)
+            {
+                inscripcionActual = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(usuarioLogeado.usuarioId, eventoId);
+                if (inscripcionActual?.rol == RolDTO.Administrador)
+                {
+                    Nav.NavigateTo($"/admin/evento/{eventoId}");
+                    return;
+                }
+                var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+
+                alertasVotaciones = notifs
+                    .Where(n => n.eventoId == eventoId && (n.tipo == "Pausada" || n.tipo == "Reanudada"))
+                    .OrderByDescending(n => n.fechaCreacion)
+                    .Take(4)
+                    .ToList();
+
+                if (eventoHaFinalizado && inscripcionActual?.rol != RolDTO.Administrador)
+                {
+                    var todosLosCerts = await IServicio.ObtenerCertificadosPorUsuarioAsync(usuarioLogeado.usuarioId);
+                    certificadosNuevos = todosLosCerts?.Where(c => c.EventoId == eventoId).ToList() ?? new();
+                }
+
+                if (inscripcionActual?.rol == RolDTO.Participante)
+                {
+                    var todosVotos = await IServicio.ObtenerVotosPorEventoAsync(eventoId);
+                    var miProyectoId = todosLosProyectosVerificados?.FirstOrDefault(p => p.usuarioId == usuarioLogeado.usuarioId)?.proyectoId;
+                    if (miProyectoId.HasValue && todosVotos != null)
+                    {
+                        votosRecibidos = todosVotos.Count(v => v.proyecto?.proyectoId == miProyectoId.Value);
+                    }
+                }
+            }
+
+            if (listaCategorias != null && listaCategorias.Any())
+            {
+                if (votacionId.HasValue)
+                {
+                    var votacion = await IServicio.ObtenerVotacionPorIdAsync(votacionId.Value);
+                    if (votacion != null && votacion.categoria != null)
+                    {
+                        var catWithVotacion = listaCategorias.FirstOrDefault(c => c.categoriaId == votacion.categoria.categoriaId);
+                        if (catWithVotacion != null)
+                        {
+                            selectedCategoriaId = catWithVotacion.categoriaId;
+                            votacionesFiltradas = await IServicio.ObtenerVotacionesPorCategoriaAsync(catWithVotacion.categoriaId);
+                            await OnVotacionChange(votacionId.Value);
+                        }
+                        else
+                        {
+                            selectedCategoriaId = listaCategorias.First().categoriaId;
+                            votacionesFiltradas = await IServicio.ObtenerVotacionesPorCategoriaAsync(selectedCategoriaId.Value);
+                        }
+                    }
+                    else
+                    {
+                        selectedCategoriaId = listaCategorias.First().categoriaId;
+                        votacionesFiltradas = await IServicio.ObtenerVotacionesPorCategoriaAsync(selectedCategoriaId.Value);
+                    }
+                }
+                else
+                {
+                    selectedCategoriaId = listaCategorias.First().categoriaId;
+                    votacionesFiltradas = await IServicio.ObtenerVotacionesPorCategoriaAsync(selectedCategoriaId.Value);
+                }
+            }
+
+            // Mostrar notificación si venimos de crear una categoría, proyecto o evento
+            var uri = Nav.ToAbsoluteUri(Nav.Uri);
+            var query = QueryHelpers.ParseQuery(uri.Query);
+            if (query.TryGetValue("nuevo", out var valor))
+            {
+                if (valor == "categoria")
+                {
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Success,
+                        Summary = "Categoría creada",
+                        Detail = "La categoría se ha creado correctamente.",
+                        Duration = 5000
+                    });
+                }
+                else if (valor == "proyecto")
+                {
+                    string nombreProyecto = query.TryGetValue("nombreProyecto", out var np) ? np.ToString() : "Proyecto";
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Success,
+                        Summary = "Proyecto registrado correctamente",
+                        Detail = $"El proyecto '{nombreProyecto}' se ha registrado correctamente en el evento '{nombreEvento}'.",
+                        Duration = 5000
+                    });
+                }
+                else if (valor == "evento")
+                {
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Success,
+                        Summary = "Evento creado",
+                        Detail = $"El evento '{nombreEvento}' se ha creado correctamente.",
+                        Duration = 5000
+                    });
+                }
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        SuscribirEventos();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!popupCertificadosMostrado && eventoHaFinalizado && usuarioLogeado != null && certificadosNuevos != null && certificadosNuevos.Any())
+        {
+            popupCertificadosMostrado = true;
+            await Task.Delay(200);
+            await MostrarPopupCertificados();
+        }
+    }
+
+    async Task IObservadorEvento.ActualizarAsync(int eventoId, string tipoEvento, string mensaje)
+    {
+        if (isDisposed) return;
+        if (this.eventoId == eventoId)
+        {
+            if (tipoEvento == "EventoEliminado")
+            {
+                await InvokeAsync(() => Nav.NavigateTo("/inicio"));
+                return;
+            }
+
+            await InvokeAsync(async () =>
+            {
+                try
+                {
+                    EventoDTO evento = await IServicio.ObtenerEventoPorIdAsync(eventoId);
+                    if (evento != null)
+                    {
+                        eventoActual = evento;
+                        nombreEvento = evento.nombre;
+                        descripcionEvento = evento.descripcion;
+                        eventoHaComenzado = evento.fechaHoraInicio <= DateTime.UtcNow;
+                        eventoHaFinalizado = evento.estadoFinalizado || evento.fechaHoraFin <= DateTime.UtcNow;
+                        listaCategorias = await IServicio.ObtenerCategoriasPorEventoAsync(eventoId);
+                        todosLosProyectosVerificados = await IServicio.ObtenerProyectosVerificadosPorEventoAsync(eventoId);
+                        todosLosProyectos = await IServicio.ObtenerProyectosPorEventoAsync(eventoId);
+                        if (usuarioLogeado != null)
+                        {
+                            inscripcionActual = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(usuarioLogeado.usuarioId, eventoId);
+                        }
+
+                        await RecargarMetricasDashboardAsync();
+
+                        if (tipoEvento == "ConfiguracionCambiada")
+                        {
+                            NotificationService.Notify(new NotificationMessage
+                            {
+                                Severity = NotificationSeverity.Info,
+                                Summary = "Ajustes de evento actualizados",
+                                Detail = mensaje ?? "El administrador ha actualizado los ajustes del evento.",
+                                Duration = 6000
+                            });
+                        }
+                    }
+                    StateHasChanged();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error al actualizar tiempo real en PaginaEvento: {ex.Message}");
+                }
+            });
+        }
+    }
+
+    async Task IObservadorVotacion.ActualizarAsync(int votacionId, string tipoEvento, string nombreVotacion)
+    {
+        if (tipoEvento == "Reanudada" || tipoEvento == "Inicio" ||
+            tipoEvento == "Pausada" || tipoEvento == "Cierre" || tipoEvento == "ConfiguracionCambiada")
+        {
+            await InvokeAsync(async () =>
+            {
+                await RecargarMetricasDashboardAsync();
+
+                if (usuarioLogeado != null)
+                {
+                    var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                    tieneNotificaciones = notifs.Any(n => !n.leida);
+                    alertasVotaciones = notifs
+                        .Where(n => n.eventoId == this.eventoId && (n.tipo == "Pausada" || n.tipo == "Reanudada"))
+                        .OrderByDescending(n => n.fechaCreacion)
+                        .Take(4)
+                        .ToList();
+                }
+            });
+        }
+
+        if (selectedVotacionId.HasValue && selectedVotacionId.Value == votacionId &&
+            (tipoEvento == "NuevoVoto" || tipoEvento == "Reanudada" || tipoEvento == "Inicio" ||
+             tipoEvento == "Pausada" || tipoEvento == "Cierre" || tipoEvento == "VotosEliminados" || tipoEvento == "ConfiguracionCambiada"))
+        {
+            await InvokeAsync(async () =>
+            {
+                if (tipoEvento == "VotosEliminados" || tipoEvento == "ConfiguracionCambiada")
+                {
+                    if (selectedCategoriaId.HasValue)
+                    {
+                        votacionesFiltradas = await IServicio.ObtenerVotacionesPorCategoriaAsync(selectedCategoriaId.Value);
+                    }
+
+                    if (tipoEvento == "VotosEliminados")
+                    {
+                        NotificationService.Notify(new NotificationMessage
+                        {
+                            Severity = NotificationSeverity.Warning,
+                            Summary = "Votos eliminados",
+                            Detail = $"Se ha cambiado el tipo de votación en '{nombreVotacion}'. Los votos anteriores han sido eliminados.",
+                            Duration = 6000
+                        });
+                    }
+                    else if (tipoEvento == "ConfiguracionCambiada")
+                    {
+                        NotificationService.Notify(new NotificationMessage
+                        {
+                            Severity = NotificationSeverity.Info,
+                            Summary = "Ajustes de votación cambiados",
+                            Detail = $"Se han modificado los ajustes de la votación '{nombreVotacion}'.",
+                            Duration = 6000
+                        });
+                    }
+                }
+
+                await ActualizarResultadosTiempoReal(votacionId);
+                StateHasChanged();
+            });
+        }
+    }
+
+    private async Task RecargarMetricasDashboardAsync()
+    {
+        cantidadVotacionesActivas = 0;
+        algunaVotacionFinalizada = false;
+        if (listaCategorias != null)
+        {
+            foreach (var cat in listaCategorias)
+            {
+                var votaciones = await IServicio.ObtenerVotacionesPorCategoriaAsync(cat.categoriaId);
+                if (votaciones != null)
+                {
+                    cantidadVotacionesActivas += votaciones.Count(v => !v.pausada && v.fechaHoraInicio <= DateTime.UtcNow && v.fechaHoraFin >= DateTime.UtcNow);
+                    if (!algunaVotacionFinalizada)
+                        algunaVotacionFinalizada = votaciones.Any(v => v.fechaHoraFin < DateTime.UtcNow);
+                }
+            }
+        }
+    }
+
+    private async Task OnCategoriaChange(object value)
+    {
+        selectedCategoriaId = (int?)value;
+        selectedVotacionId = null;
+        resultadosTiempoReal.Clear();
+        votacionesFiltradas.Clear();
+
+        if (selectedCategoriaId.HasValue)
+        {
+            isDashboardLoading = true;
+            try
+            {
+                var votacionesCat = await IServicio.ObtenerVotacionesPorCategoriaAsync(selectedCategoriaId.Value);
+                // Excluir votaciones ocultas
+                votacionesFiltradas = votacionesCat?.ToList() ?? new();
+            }
+            finally
+            {
+                isDashboardLoading = false;
+            }
+        }
+    }
+
+    private async Task OnVotacionChange(object value)
+    {
+        selectedVotacionId = (int?)value;
+        if (selectedVotacionId.HasValue)
+        {
+            await ActualizarResultadosTiempoReal(selectedVotacionId.Value);
+        }
+        else
+        {
+            resultadosTiempoReal.Clear();
+        }
+    }
+
+    private async Task ActualizarResultadosTiempoReal(int idVotacion)
+    {
+        isDashboardLoading = true;
+        try
+        {
+            var todosLosVotosDelEvento = await IServicio.ObtenerVotosPorEventoAsync(eventoId);
+            var votos = todosLosVotosDelEvento?.Where(v => v.votacion?.votacionId == idVotacion).ToList();
+            var proyectosVotadosIds = votos?.Where(v => v.proyecto != null).Select(v => v.proyecto.proyectoId).Distinct().ToList() ?? new();
+
+            var proyectosInfo = new List<ProyectoDTO>();
+            foreach (var pid in proyectosVotadosIds)
+            {
+                var p = await IServicio.ObtenerProyectoPorIdAsync(pid);
+                if (p != null) proyectosInfo.Add(p);
+            }
+
+            var votacionActual = await IServicio.ObtenerVotacionPorIdAsync(idVotacion);
+
+            if (votos != null && proyectosInfo.Any() && votacionActual != null)
+            {
+                resultadosTiempoReal = votos
+                    .GroupBy(v => v.proyecto?.proyectoId)
+                    .Select(g =>
+                    {
+                        double metrica = votacionActual.modoVotacion switch
+                        {
+                            0 => g.Count(),
+                            1 => g.Sum(v => v.puntuacion),
+                            2 => g.Any() ? g.Average(v => v.puntuacionFinal) : 0,
+                            _ => g.Count()
+                        };
+
+                        return new RankingItemDTO
+                        {
+                            ProyectoId = g.Key ?? 0,
+                            Titulo = proyectosInfo.FirstOrDefault(p => p.proyectoId == g.Key)?.Titulo ?? "Desconocido",
+                            Votos = metrica,
+                            EsMiProyecto = g.Key == miProyecto?.proyectoId
+                        };
+                    })
+                    .OrderByDescending(r => r.Votos)
+                    .ToList(); // ← ya no hacemos Take aquí todavía
+
+                var rankingManual = await IServicio.ObtenerRankingManualPorVotacionAsync(idVotacion);
+                if (rankingManual != null && rankingManual.Any())
+                {
+                    var dict = resultadosTiempoReal.ToDictionary(r => r.ProyectoId);
+                    resultadosTiempoReal = rankingManual
+                        .Select(rm => dict.GetValueOrDefault(rm.ProyectoId))
+                        .Where(r => r is not null)
+                        .Select(r => r!)
+                        .Take(10)
+                        .ToList();
+                }
+                else
+                {
+                    resultadosTiempoReal = resultadosTiempoReal.Take(10).ToList();
+                }
+            }
+            else
+            {
+                resultadosTiempoReal.Clear();
+            }
+            modoVotacionActual = votacionActual?.modoVotacion ?? 0;
+        }
+        finally
+        {
+            isDashboardLoading = false;
+        }
+    }
+
+    private async Task AbrirGuiaPaginaEvento()
+    {
+        await DialogService.OpenAsync<Votify.Capas.Presentación.Componentes.GuiaAyudaPaginaEvento>("Guía del Evento", new Dictionary<string, object?>(), new DialogOptions() { Width = "900px", CssClass = "votify-dialog" });
+    }
+
+    private async Task MostrarPopupCertificados()
+    {
+        if (certificadosNuevos == null || !certificadosNuevos.Any()) return;
+        var parameters = new Dictionary<string, object>
+        {
+            { "Certificados", certificadosNuevos },
+            { "UsuarioId", usuarioLogeado?.usuarioId ?? 0 }
+        };
+
+        await DialogService.OpenAsync<Votify.Capas.Presentación.Componentes.PopupCertificados>("", parameters, new DialogOptions
+        {
+            Width = "600px",
+            CloseDialogOnOverlayClick = true,
+            ShowClose = false,
+            CssClass = "certificado-dialog"
+        });
+    }
+
+    private int ObtenerTotalProyectos(int categoriaId)
+    {
+        if (todosLosProyectosVerificados == null) return 0;
+        return todosLosProyectosVerificados.Count(p => p.Categorias != null && p.Categorias.Any(c => c.categoriaId == categoriaId));
+    }
+
+    private void IrAVotacionDetalle(int categoriaId)
+    {
+        Nav.NavigateTo($"/evento/{eventoId}/{categoriaId}/votaciones");
+    }
+
+    private void IrARankingCategoria(int categoriaId)
+    {
+        Nav.NavigateTo($"/evento/{eventoId}/ranking/{categoriaId}");
+    }
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await DialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions()
+            {
+                OkButtonText = "Cerrar Sesión",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "400px"
+            }
+        );
+        if (resultado is true)
+        {
+            await IServicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private void ManejarClickCreacionProyecto()
+    {
+        if (todosLosProyectos.Any(p => p.usuarioId == usuarioLogeado.usuarioId))
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "No se puede crear un nuevo proyecto",
+                Detail = $"Ha alcanzado el máximo de proyectos permitidos en este evento: {todosLosProyectos.Count(p => p.usuarioId == usuarioLogeado.usuarioId)}",
+                Duration = 5000
+            });
+            return;
+        }
+        else
+        {
+            Nav.NavigateTo($"/evento/{eventoId}/crear-proyecto");
+        }
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var u = await IServicio.ObtenerUsuarioLogeado();
+            if (u != null)
+            {
+                var origen = Uri.EscapeDataString(Nav.Uri);
+                Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?returnUrl={origen}");
+            }
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+    private void SuscribirEventos()
+    {
+        SujetoPresentacion.Suscribir(this);
+        sujetoVotacion.Suscribir(this);
+        sujetoEvento.Suscribir(this);
+    }
+
+    async Task IObservadorPresentacion.ActualizarAsync(string tipoEvento, int? parametro)
+    {
+        try
+        {
+            switch (tipoEvento)
+            {
+                case "UsuarioInscrito":
+                    if (parametro == null || parametro.Value != this.eventoId || usuarioLogeado == null) return;
+                    inscripcionActual = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(usuarioLogeado.usuarioId, parametro.Value);
+                    break;
+
+                case "ProyectoVerificado":
+                    todosLosProyectos = await IServicio.ObtenerProyectosPorEventoAsync(this.eventoId);
+                    todosLosProyectosVerificados = await IServicio.ObtenerProyectosVerificadosPorEventoAsync(this.eventoId);
+                    if (usuarioLogeado != null)
+                    {
+                        inscripcionActual = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(usuarioLogeado.usuarioId, this.eventoId);
+                    }
+                    break;
+
+                case "VotoEmitido":
+                    if (usuarioLogeado != null && inscripcionActual?.rol == RolDTO.Participante)
+                    {
+                        var todosVotos = await IServicio.ObtenerVotosPorEventoAsync(this.eventoId);
+                        var miProyectoId = todosLosProyectos?.FirstOrDefault(p => p.usuarioId == usuarioLogeado.usuarioId)?.proyectoId;
+                        if (miProyectoId.HasValue && todosVotos != null)
+                        {
+                            votosRecibidos = todosVotos.Count(v => v.proyecto?.proyectoId == miProyectoId.Value);
+                        }
+                    }
+                    if (selectedVotacionId.HasValue)
+                    {
+                        await ActualizarResultadosTiempoReal(selectedVotacionId.Value);
+                    }
+                    break;
+
+                case "EventoActualizado":
+                    if (parametro == null || parametro.Value != this.eventoId) return;
+                    eventoActual = await IServicio.ObtenerEventoPorIdAsync(parametro.Value);
+                    nombreEvento = eventoActual.nombre;
+                    descripcionEvento = eventoActual.descripcion;
+                    break;
+
+                case "VotacionActualizada":
+                    await RecargarMetricasDashboardAsync();
+                    break;
+
+                case "ProyectoActualizado":
+                    todosLosProyectos = await IServicio.ObtenerProyectosPorEventoAsync(this.eventoId);
+                    todosLosProyectosVerificados = await IServicio.ObtenerProyectosVerificadosPorEventoAsync(this.eventoId);
+                    break;
+
+                case "NotificacionNueva":
+                    if (usuarioLogeado != null && parametro.HasValue && parametro.Value == usuarioLogeado.usuarioId)
+                    {
+                        var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                        tieneNotificaciones = notifs.Any(n => !n.leida);
+                    }
+                    break;
+            }
+            if (!isDisposed) await InvokeAsync(() =>
+            {
+                StateHasChanged();
+            });
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    public void Dispose()
+    {
+        isDisposed = true;
+        SujetoPresentacion.Desuscribir(this);
+        sujetoVotacion.Desuscribir(this);
+        sujetoEvento.Desuscribir(this);
+    }
+
+    private async Task DescargarCertificado(CertificadoDTO cert)
+    {
+        var base64 = cert.ObtenerBase64Pdf();
+        if (string.IsNullOrEmpty(base64)) return;
+        var fileName = cert.ObtenerNombreArchivoGenerado();
+        await JS.InvokeVoidAsync("eval", $"const link = document.createElement('a'); link.href = 'data:application/pdf;base64,{base64}'; link.download = '{fileName}'; document.body.appendChild(link); link.click(); document.body.removeChild(link);");
+    }
+
+    private async Task AbrirCertificado(CertificadoDTO cert)
+    {
+        var base64 = cert.ObtenerBase64Pdf();
+        if (string.IsNullOrEmpty(base64)) return;
+        await JS.InvokeVoidAsync("eval", $"let win = window.open(); win.document.write('<iframe src=\"data:application/pdf;base64,{base64}\" frameborder=\"0\" style=\"border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;\" allowfullscreen></iframe>');");
+    }
+
+    private async Task AbrirDialogRankingManual()
+    {
+        await DialogService.OpenAsync<RankingManualDialog>(
+            "Ranking Manual",
+            new Dictionary<string, object?>
+            {
+                { "EventoId", eventoId },
+                { "Categorias", listaCategorias }
+            },
+            new DialogOptions
+            {
+                Width = "900px",
+                Height = "auto",
+                CloseDialogOnOverlayClick = true,
+                ShowClose = true,
+                CssClass = "votify-dialog-ranking-manual"
+            }
+        );
+    }
+}

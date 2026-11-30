@@ -1,0 +1,560 @@
+@page "/inicio"
+@using Microsoft.JSInterop
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Lógica_de_negocio.Observer
+@implements IObservadorPresentacion
+@inject Votify.Capas.Presentación.Servicio.IServicio Servicio
+@inject ISujetoPresentacion SujetoPresentacion
+@inject Votify.Capas.Lógica_de_negocio.Observer.ISujetoEvento sujetoEvento
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.AspNetCore.Components.Web
+@using Votify.Capas.Presentación.Componentes
+
+
+<style>
+    .votify-dialog .rz-dialog-footer .rz-button {
+        border-radius: 12px !important;
+        padding: 0.5rem 1.5rem !important;
+        font-weight: 600 !important;
+    }
+
+    /* Estilos para hacer transparente el menú de perfil */
+
+    .votify-dialog .rz-button.rz-primary {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)) !important;
+        border: none !important;
+    }
+
+    .votify-dialog .rz-button.rz-light {
+        background-color: white !important;
+        color: var(--primary-blue) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+
+    .progress-azul .rz-progressbar-value::before,
+    .progress-azul .rz-progressbar-value::after {
+        background: linear-gradient(to right, transparent, var(--primary-blue), transparent) !important;
+    }
+</style>
+
+<div class="app-zoom-layout">
+    <div class="top-nav-bar">
+        <div class="top-nav-logo logo-disabled">
+            <div class="votify-logo-circle logo-small">
+                <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+            </div>
+            <span>Votify</span>
+        </div>
+        <div class="top-nav-separator"></div>
+        <div class="top-nav-context">
+            <h1 class="top-nav-title">Explorar Eventos</h1>
+            <p class="top-nav-description">Seleccione un evento para ver o administrar sus proyectos.</p>
+        </div>
+        <div class="top-nav-actions d-flex align-items-center gap-2">
+            <RadzenButton Icon="help_outline" class="btn-action-light" Click="@AbrirGuiaAyudaEventos" Style="border-radius: 50%; width: 44px; height: 44px; padding: 0;" />
+            <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+                <Template>
+                    <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                        @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                        {
+                            <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                        }
+                        @if (tieneNotificaciones)
+                        {
+                            <div class="notification-dot"></div>
+                        }
+                    </div>
+                </Template>
+                <ChildContent>
+                    <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                    <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+                </ChildContent>
+            </RadzenProfileMenu>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="content-wrapper">
+            @* PANEL DE BÚSQUEDA Y FILTRADO AVANZADO *@
+            <RadzenCard class="card-custom rz-p-6 rz-mb-6 fade-in">
+                <RadzenRow AlignItems="AlignItems.Center" Gap="1.5rem">
+                    <RadzenColumn Size="12" SizeXL="2" SizeLG="3">
+                        <RadzenText TextStyle="TextStyle.H5" Style="font-weight: 800; color: var(--primary-blue); margin: 0;">
+                            <RadzenIcon Icon="explore" class="rz-me-2" /> Explorar Eventos
+                        </RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" class="rz-mt-1 text-muted">Filtra y organiza los eventos disponibles.</RadzenText>
+                    </RadzenColumn>
+
+                    <RadzenColumn Size="12" SizeXL="10" SizeLG="9">
+                        <RadzenRow AlignItems="AlignItems.End" Gap="1rem">
+                            <RadzenColumn Size="12" SizeMD="3" SizeLG="3">
+                                <div class="d-flex flex-column gap-1">
+                                    <label style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-left: 4px;">Buscar evento</label>
+                                    <div class="search-container-custom d-flex align-items-center px-3 py-1 shadow-sm">
+                                        <RadzenIcon Icon="search" Style="color: #64748b; font-size: 18px; margin-right: 8px;" />
+                                        <RadzenTextBox Placeholder="Nombre del evento..." @bind-Value="searchQuery"
+                                                       @oninput="@((args) => searchQuery = args.Value.ToString())" class="rz-w-100"
+                                                       Style="border: none !important; background: transparent !important; box-shadow: none !important; height: 32px;" />
+                                    </div>
+                                </div>
+                            </RadzenColumn>
+
+                            <RadzenColumn Size="12" SizeMD="3" SizeLG="2">
+                                <div class="d-flex flex-column gap-1">
+                                    <label style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-left: 4px;">Ordenar por</label>
+                                    <RadzenDropDown @bind-Value="criterioOrden" Data="@opcionesOrden"
+                                                    TextProperty="Text" ValueProperty="Value" class="rz-w-100 shadow-sm rz-border-radius-2"
+                                                    Style="height: 42px;" />
+                                </div>
+                            </RadzenColumn>
+
+                            <RadzenColumn Size="12" SizeMD="2" SizeLG="2">
+                                <div class="d-flex flex-column gap-1">
+                                    <label style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-left: 4px;">Mi Rol</label>
+                                    <RadzenDropDown @bind-Value="filtroRol" Data="@opcionesRol"
+                                                    TextProperty="Text" ValueProperty="Value" class="rz-w-100 shadow-sm rz-border-radius-2"
+                                                    Style="height: 42px;" />
+                                </div>
+                            </RadzenColumn>
+
+                            <RadzenColumn Size="12" SizeMD="2" SizeLG="2">
+                                <div class="d-flex flex-column gap-1">
+                                    <label style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-left: 4px;">Estado</label>
+                                    <RadzenDropDown @bind-Value="filtroEstado" Data="@opcionesEstado"
+                                                    TextProperty="Text" ValueProperty="Value" class="rz-w-100 shadow-sm rz-border-radius-2"
+                                                    Style="height: 42px;" />
+                                </div>
+                            </RadzenColumn>
+
+                            <RadzenColumn Size="12" SizeMD="2" SizeLG="3" class="d-flex align-items-end justify-content-end">
+                                <RadzenButton Text="Nuevo Evento" Icon="add_circle" class="btn-action-teal w-100"
+                                              Style="height: 42px; font-weight: 700;" Click="@(() => Nav.NavigateTo("crear-evento"))" />
+                            </RadzenColumn>
+                        </RadzenRow>
+                    </RadzenColumn>
+                </RadzenRow>
+            </RadzenCard>
+
+            <RadzenRow class="rz-mb-4">
+                @if (eventos == null)
+                {
+                    <div class="text-center w-100 rz-p-12">
+                        <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="height: 8px; border-radius: 4px;" />
+                        <RadzenText TextStyle="TextStyle.Body1" class="rz-mt-4 text-muted">Cargando eventos...</RadzenText>
+                    </div>
+                }
+                else if (!EventosFiltrados.Any())
+                {
+                    <div class="alert alert-info w-100 rz-p-6 d-flex align-items-center gap-3">
+                        <RadzenIcon Icon="info" Style="font-size: 24px;" />
+                        <div>
+                            <h5 class="mb-1 fw-bold">No se encontraron eventos</h5>
+                            <p class="mb-0">Prueba con otros filtros o busca un nombre diferente.</p>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <RadzenRow Gap="1.5rem" class="rz-w-100 rz-mb-4">
+                        @foreach (var evento in EventosFiltrados)
+                        {
+                            <RadzenColumn Size="12" SizeMD="6" SizeLG="6">
+                                <RadzenCard class="card-custom rz-p-0 rz-h-100 d-flex flex-column" Style="overflow: hidden; border-top: 4px solid var(--primary-blue); min-height: 400px;">
+                                    <div class="rz-p-6 flex-grow-1 d-flex flex-column">
+                                        <div class="d-flex justify-content-between align-items-start rz-mb-4">
+                                            <div class="d-flex flex-column">
+                                                <RadzenText TextStyle="TextStyle.H5" class="mb-1" Style="font-weight: 800; color: var(--primary-violet); display: flex; align-items: center; line-height: 1.2;">
+                                                    <RadzenIcon Icon="event_note" class="rz-me-2" Style="font-size: 1.2rem;" />@evento.nombre
+                                                </RadzenText>
+                                                @{
+                                                    var ahora = DateTime.UtcNow;
+                                                    if (evento.fechaHoraInicio > ahora)
+                                                    {
+                                                        <span style="font-size: 0.75rem; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 2px 8px; border-radius: 6px; width: fit-content; display: flex; align-items: center; gap: 4px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background-color: #94a3b8;"></span>Programado</span>
+                                                    }
+                                                    else if (evento.fechaHoraInicio <= ahora && evento.fechaHoraFin >= ahora)
+                                                    {
+                                                        <span style="font-size: 0.75rem; font-weight: 700; color: #059669; background: #d1fae5; padding: 2px 8px; border-radius: 6px; width: fit-content; display: flex; align-items: center; gap: 4px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background-color: #10b981;"></span>En curso</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span style="font-size: 0.75rem; font-weight: 700; color: #b91c1c; background: #fee2e2; padding: 2px 8px; border-radius: 6px; width: fit-content; display: flex; align-items: center; gap: 4px;"><span style="display:inline-block; width:6px; height:6px; border-radius:50%; background-color: #ef4444;"></span>Finalizado</span>
+                                                    }
+                                                }
+                                            </div>
+                                            @if (rolesPorEvento.ContainsKey(evento.eventoId))
+                                            {
+                                                <RadzenBadge BadgeStyle="@GetBadgeStyle(rolesPorEvento[evento.eventoId])"
+                                                             Text="@rolesPorEvento[evento.eventoId].ToString()"
+                                                             class="rz-ms-2"
+                                                             Style="font-size: 0.7rem; padding: 4px 8px; border-radius: 8px;" />
+                                            }
+                                        </div>
+
+                                        <div class="row g-2 rz-mb-4" style="background: #f8fafc; padding: 6px 12px 10px 12px; border-radius: 12px; border: 1px solid #f1f5f9; margin-top: -4px;">
+                                            <div class="col-6">
+                                                <label class="d-block rz-mb-1" style="font-size: 0.65rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Inicio</label>
+                                                <RadzenText TextStyle="TextStyle.Body2" class="mb-0 text-dark d-flex align-items-center" Style="font-weight: 600; font-size: 0.85rem;">
+                                                    <RadzenIcon Icon="calendar_today" Style="font-size: 13px; margin-right: 5px; color: var(--primary-blue);" />
+                                                    @ConvertirAFechaLocal(evento.fechaHoraInicio).ToString("dd/MM/yyyy HH:mm")
+                                                </RadzenText>
+                                            </div>
+                                            <div class="col-6">
+                                                <label class="d-block rz-mb-1" style="font-size: 0.65rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Fin</label>
+                                                <RadzenText TextStyle="TextStyle.Body2" class="mb-0 text-dark d-flex align-items-center" Style="font-weight: 600; font-size: 0.85rem;">
+                                                    <RadzenIcon Icon="event_busy" Style="font-size: 13px; margin-right: 5px; color: var(--primary-violet);" />
+                                                    @ConvertirAFechaLocal(evento.fechaHoraFin).ToString("dd/MM/yyyy HH:mm")
+                                                </RadzenText>
+                                            </div>
+                                        </div>
+
+                                        @if (!string.IsNullOrEmpty(evento.descripcion))
+                                        {
+                                            <div class="description-scroll-container rz-mb-4 flex-grow-1" style="max-height: 120px; overflow-y: auto; padding-right: 8px;">
+                                                <p class="text-muted mb-0" style="font-size: 0.9rem; line-height: 1.6; text-align: justify;">
+                                                    @evento.descripcion
+                                                </p>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="flex-grow-1"></div>
+                                        }
+
+                                        <div class="mt-auto rz-mb-2">
+                                            <RadzenText TextStyle="TextStyle.Body2" class="fw-bold d-flex align-items-center" Style="color: var(--primary-teal);">
+                                                <RadzenIcon Icon="groups" Style="font-size: 18px; margin-right: 8px;" />
+                                                @(participantesPorEvento.ContainsKey(evento.eventoId) ? participantesPorEvento[evento.eventoId] : 0) de @(evento.maxParticipantes) participantes inscritos
+                                            </RadzenText>
+                                        </div>
+                                    </div>
+                                    <div class="rz-p-4" style="background-color: var(--bg-soft); border-top: 1px solid #e2e8f0;">
+                                        <RadzenButton Text="@GetButtonText(evento.eventoId)" class="btn-action-blue w-100" Icon="arrow_forward" Click="@(() => HandleEventoClick(evento.eventoId))" />
+                                    </div>
+                                </RadzenCard>
+                            </RadzenColumn>
+                        }
+                    </RadzenRow>
+                }
+            </RadzenRow>
+
+        </div>
+    </div>
+</div>
+
+
+@implements IDisposable
+@implements Votify.Capas.Lógica_de_negocio.Observer.IObservadorEvento
+@code {
+    private List<EventoDTO> eventos;
+    private Dictionary<int, int> participantesPorEvento = new();
+    private Dictionary<int, int> proyectosPorEvento = new();
+    private Dictionary<int, RolDTO> rolesPorEvento = new();
+    private string searchQuery = "";
+    private bool tieneNotificaciones = false;
+    private UsuarioDTO? usuarioLogeado;
+    private bool isDisposed = false;
+
+    // Filtros y Ordenación
+    private string criterioOrden = "FechaInicioDesc";
+    private string filtroRol = "Todos";
+    private string filtroEstado = "Todos";
+
+    private List<dynamic> opcionesOrden = new()
+    {
+        new { Text = "Fecha Inicio (Ascendente)", Value = "FechaInicioAsc" },
+        new { Text = "Fecha Inicio (Descendente)", Value = "FechaInicioDesc" },
+        new { Text = "Fecha Fin (Ascendente)", Value = "FechaFinAsc" },
+        new { Text = "Fecha Fin (Descendente)", Value = "FechaFinDesc" },
+        new { Text = "Nombre (A-Z)", Value = "NombreAsc" },
+        new { Text = "Nombre (Z-A)", Value = "NombreDesc" }
+    };
+
+    private List<dynamic> opcionesEstado = new()
+    {
+        new { Text = "Cualquier Estado", Value = "Todos" },
+        new { Text = "Programado", Value = "Programado" },
+        new { Text = "En curso", Value = "EnCurso" },
+        new { Text = "Finalizado", Value = "Finalizado" }
+    };
+
+    private List<dynamic> opcionesRol = new()
+    {
+        new { Text = "Cualquier Rol", Value = "Todos" },
+        new { Text = "Administrador", Value = "Administrador" },
+        new { Text = "Participante", Value = "Participante" },
+        new { Text = "Jurado", Value = "Jurado" },
+        new { Text = "Espectador", Value = "Espectador" },
+        new { Text = "Sin inscripción", Value = "SinInscripcion" }
+    };
+
+    private IEnumerable<EventoDTO> EventosFiltrados
+    {
+        get
+        {
+            if (eventos == null) return Enumerable.Empty<EventoDTO>();
+
+            var query = eventos.AsEnumerable();
+
+            // 1. Búsqueda por texto
+            if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                query = query.Where(e => e.nombre.Contains(searchQuery, StringComparison.OrdinalIgnoreCase));
+            }
+
+            // 2. Filtro por Rol
+            if (filtroRol != "Todos")
+            {
+                if (filtroRol == "SinInscripcion")
+                {
+                    query = query.Where(e => !rolesPorEvento.ContainsKey(e.eventoId));
+                }
+                else if (Enum.TryParse<RolDTO>(filtroRol, out var rolBuscado))
+                {
+                    query = query.Where(e => rolesPorEvento.ContainsKey(e.eventoId) && rolesPorEvento[e.eventoId] == rolBuscado);
+                }
+            }
+
+            // 3. Filtro por Estado
+            if (filtroEstado != "Todos")
+            {
+                var ahora = DateTime.UtcNow;
+                if (filtroEstado == "Programado")
+                    query = query.Where(e => e.fechaHoraInicio > ahora);
+                else if (filtroEstado == "EnCurso")
+                    query = query.Where(e => e.fechaHoraInicio <= ahora && e.fechaHoraFin >= ahora);
+                else if (filtroEstado == "Finalizado")
+                    query = query.Where(e => e.fechaHoraFin < ahora);
+            }
+
+            // 4. Ordenación
+            query = criterioOrden switch
+            {
+                "NombreAsc" => query.OrderBy(e => e.nombre),
+                "NombreDesc" => query.OrderByDescending(e => e.nombre),
+                "FechaInicioAsc" => query.OrderBy(e => e.fechaHoraInicio),
+                "FechaInicioDesc" => query.OrderByDescending(e => e.fechaHoraInicio),
+                "FechaFinAsc" => query.OrderBy(e => e.fechaHoraFin),
+                "FechaFinDesc" => query.OrderByDescending(e => e.fechaHoraFin),
+                _ => query
+            };
+
+            return query.ToList();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await Servicio.ObtenerUsuarioLogeado();
+            eventos = await Servicio.ObtenerEventosAsync();
+            if (eventos != null && eventos.Any())
+            {
+                var ids = eventos.Select(e => e.eventoId).ToList();
+                participantesPorEvento = await Servicio.ObtenerConteoTotalParticipantesPorEventosAsync(ids);
+                proyectosPorEvento = await Servicio.ObtenerConteoProyectosPorEventosAsync(ids);
+            }
+
+            var usuario = await Servicio.ObtenerUsuarioLogeado();
+            if (usuario != null)
+            {
+                var notifs = await Servicio.ObtenerNotificacionesAsync(usuario.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+
+                var inscripciones = await Servicio.ObtenerInscripcionesUsuarioLogeadoAsync();
+                rolesPorEvento = inscripciones.ToDictionary(i => i.eventoId, i => i.rol);
+            }
+
+
+            SuscribirEventos();
+            sujetoEvento.Suscribir(this);
+        }
+        catch (ObjectDisposedException)
+        {
+            // El usuario navegó a otra página rápido. Abortamos para no renderizar.
+            return;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error al cargar eventos: {ex.Message}");
+        }
+    }
+
+    private async Task HandleEventoClick(int eventoId)
+    {
+
+        try
+        {
+            if (usuarioLogeado == null)
+            {
+                Nav.NavigateTo("/");
+                return;
+            }
+
+            var inscripcion = await Servicio.ObtenerInscripcionPorUsuarioYEventoAsync(usuarioLogeado.usuarioId, eventoId);
+
+            if (inscripcion == null)
+            {
+                Console.WriteLine($"Usuario {usuarioLogeado.usuarioId} no inscrito. Navegando a la inscripción del evento {eventoId}");
+                Nav.NavigateTo($"/evento/{eventoId}/inscripcion");
+                return;
+            }
+
+            Console.WriteLine($"Usuario inscrito como {inscripcion.rol}. Navegando al dashboard del evento {eventoId}");
+            if (inscripcion.rol == RolDTO.Administrador)
+            {
+                Nav.NavigateTo($"/admin/evento/{eventoId}");
+                return;
+            }
+            Nav.NavigateTo($"/evento/{eventoId}");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error en la navegación del evento: {ex.Message}");
+        }
+    }
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await DialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions()
+            {
+                OkButtonText = "Cerrar Sesión",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "400px"
+            }
+        );
+
+        if (resultado is true)
+        {
+            await Servicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task AbrirGuiaAyudaEventos()
+    {
+        await DialogService.OpenAsync<GuiaAyudaEventos>("Guía de ayuda", null, new DialogOptions() { Width = "900px", CssClass = "votify-dialog" });
+    }
+
+    private string GetButtonText(int eventoId)
+    {
+        if (!rolesPorEvento.ContainsKey(eventoId)) return "Inscribirse en el Evento";
+
+        return rolesPorEvento[eventoId] switch
+        {
+            RolDTO.Administrador => "Gestionar Evento",
+            RolDTO.Jurado => "Acceder al Evento",
+            RolDTO.Participante => "Acceder al Evento",
+            RolDTO.Espectador => "Acceder al Evento",
+            _ => "Acceder al Evento"
+        };
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var u = await Servicio.ObtenerUsuarioLogeado();
+            if (u != null)
+                Nav.NavigateTo($"/perfil/{u.usuarioId}");
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+
+    private BadgeStyle GetBadgeStyle(RolDTO rol) => rol switch
+    {
+        RolDTO.Administrador => BadgeStyle.Danger,
+        RolDTO.Jurado => BadgeStyle.Warning,
+        RolDTO.Participante => BadgeStyle.Success,
+        _ => BadgeStyle.Light
+    };
+
+    private void SuscribirEventos()
+    {
+        SujetoPresentacion.Suscribir(this);
+    }
+
+    async Task IObservadorPresentacion.ActualizarAsync(string tipoEvento, int? parametro)
+    {
+        try
+        {
+            if (tipoEvento == "NotificacionNueva")
+            {
+                if (parametro.HasValue && usuarioLogeado != null && parametro.Value == usuarioLogeado.usuarioId)
+                {
+                    var notifs = await Servicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                    tieneNotificaciones = notifs.Any(n => !n.leida);
+                    if (!isDisposed) await InvokeAsync(() => { StateHasChanged(); });
+                }
+                return;
+            }
+
+            if (tipoEvento != "EventoCreado" && tipoEvento != "UsuarioInscrito" && tipoEvento != "ProyectoVerificado" && tipoEvento != "EventoActualizado") return;
+            eventos = await Servicio.ObtenerEventosAsync();
+            if (eventos != null && eventos.Any())
+            {
+                var ids = eventos.Select(e => e.eventoId).ToList();
+                participantesPorEvento = await Servicio.ObtenerConteoTotalParticipantesPorEventosAsync(ids);
+                proyectosPorEvento = await Servicio.ObtenerConteoProyectosPorEventosAsync(ids);
+            }
+            if (!isDisposed) await InvokeAsync(() =>
+            {
+                StateHasChanged();
+            });
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    public void Dispose()
+    {
+        if (isDisposed) return;
+        isDisposed = true;
+        sujetoEvento.Desuscribir(this);
+        SujetoPresentacion.Desuscribir(this);
+    }
+
+    async Task Votify.Capas.Lógica_de_negocio.Observer.IObservadorEvento.ActualizarAsync(int eventoId, string tipoEvento, string mensaje)
+    {
+        if (isDisposed) return;
+        await InvokeAsync(async () =>
+        {
+            try
+            {
+                eventos = await Servicio.ObtenerEventosAsync();
+                if (eventos != null && eventos.Any())
+                {
+                    var ids = eventos.Select(e => e.eventoId).ToList();
+                    participantesPorEvento = await Servicio.ObtenerConteoTotalParticipantesPorEventosAsync(ids);
+                    proyectosPorEvento = await Servicio.ObtenerConteoProyectosPorEventosAsync(ids);
+                }
+                StateHasChanged();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al actualizar tiempo real en PaginaPrincipal: {ex.Message}");
+            }
+        });
+    }
+
+    private static DateTime ConvertirAFechaLocal(DateTime utcDateTime)
+    {
+        return DateTime.SpecifyKind(utcDateTime, DateTimeKind.Utc).ToLocalTime();
+    }
+}

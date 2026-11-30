@@ -1,0 +1,2001 @@
+@page "/evento/{eventoId:int}/{categoriaId:int}/votaciones"
+@inject NavigationManager Nav
+@inject IServicio IServicio
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject IJSRuntime JS
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.JSInterop
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Lógica_de_negocio.Observer
+@using Microsoft.AspNetCore.Components.Web
+@using Votify.Capas.Presentación.Servicio
+@using System.Globalization
+@inject ISujetoVotacion sujetoVotacion
+@implements IObservadorVotacion
+@implements IDisposable
+
+<style>
+    .progress-azul .rz-progressbar-value::before,
+    .progress-azul .rz-progressbar-value::after {
+        background: linear-gradient(to right, transparent, var(--primary-blue), transparent) !important;
+    }
+
+    .proyectos-carousel {
+        display: flex;
+        overflow-x: auto;
+        gap: 1.5rem;
+        padding: 1rem 0.5rem 2rem 0.5rem;
+        scroll-behavior: smooth;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: thin;
+        scrollbar-color: var(--primary-blue) #f1f5f9;
+        align-items: stretch;
+    }
+
+        .proyectos-carousel::-webkit-scrollbar {
+            height: 8px;
+        }
+
+        .proyectos-carousel::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 10px;
+        }
+
+        .proyectos-carousel::-webkit-scrollbar-thumb {
+            background: var(--primary-blue);
+            border-radius: 10px;
+        }
+
+    .proyecto-item-container {
+        flex: 0 0 350px;
+        scroll-snap-align: start;
+        min-width: 350px;
+    }
+
+        .proyecto-item-container.disabled-autovoto-container {
+            cursor: not-allowed;
+        }
+
+    /* Estilo para el estado SELECCIONADO en la nueva tarjeta */
+    .proyecto-card.selected {
+        border: 3px solid var(--primary-blue) !important;
+        background-color: #f0f9ff !important;
+        box-shadow: 0 12px 30px rgba(37, 99, 235, 0.25);
+        transform: translateY(-8px) scale(1.02);
+        z-index: 10;
+    }
+
+    /* Estilo para el estado VOTADO en la nueva tarjeta */
+    .proyecto-card.votado {
+        border: 2px solid #cbd5e1 !important;
+        background-color: #f8fafc !important;
+        opacity: 0.8;
+        filter: grayscale(0.6);
+        cursor: default !important;
+        transform: none !important;
+        box-shadow: none !important;
+    }
+
+        .proyecto-card.votado:hover {
+            transform: none !important;
+            background-color: #eff6ff !important;
+            box-shadow: none !important;
+        }
+
+        .proyecto-card.votado .proyecto-desc {
+            color: #1e40af !important;
+            pointer-events: auto !important;
+        }
+
+    .proyecto-titulo {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-height: 2.8rem; /* Reserva espacio para 2 líneas siempre */
+        margin-bottom: 0.5rem;
+    }
+
+    .proyecto-desc {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-height: 4.2rem;
+        margin-bottom: 0.5rem;
+        font-size: 0.9rem;
+        line-height: 1.4;
+        flex-grow: 0;
+        flex-shrink: 0;
+    }
+
+        /* Scrollbar personalizado */
+        .proyecto-desc::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .proyecto-desc::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+    .proyecto-content {
+        display: flex;
+        flex-direction: column;
+        height: 100%; /* Asegúrate de que el contenido use todo el alto disponible */
+        min-height: 280px;
+    }
+
+    proyecto-autor {
+        margin-top: auto;
+        padding-top: 1rem;
+        border-top: 1px solid #f1f5f9;
+        font-size: 0.85rem;
+        color: #64748b;
+    }
+
+    .voted-status-text {
+        color: #3b82f6;
+        font-weight: 800;
+        font-size: 1.1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 1rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid #f1f5f9;
+        width: 100%;
+        transition: all 0.3s ease;
+    }
+
+        .voted-status-text.unselected {
+            color: #94a3b8;
+            font-weight: 600;
+            opacity: 0.7;
+        }
+
+    .autovoto-badge {
+        background: #fecaca; /* Rojo suave */
+        color: #b91c1c; /* Rojo fuerte */
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid #f87171;
+        flex-shrink: 0;
+    }
+
+    .proyecto-card.disabled-autovoto {
+        opacity: 0.7;
+        cursor: not-allowed;
+        background-color: #f8fafc !important;
+    }
+
+    .no-votes-left {
+        opacity: 0.5;
+        filter: grayscale(0.8);
+        cursor: not-allowed;
+        pointer-events: none;
+    }
+
+    .voting-card {
+        cursor: pointer;
+        border-radius: 16px;
+        transition: all 0.2s;
+        border: 1px solid #ddd;
+    }
+
+        .voting-card:hover {
+            background-color: #dbeafe !important;
+            border-color: var(--primary-cyan) !important;
+            transform: translateY(-2px);
+        }
+
+        .voting-card.selected {
+            border: 2px solid var(--primary-blue) !important;
+            background-color: #f0f9ff !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+        }
+
+    .votify-dialog .rz-dialog-footer .rz-button {
+        border-radius: 12px !important;
+        padding: 0.5rem 1.5rem !important;
+        font-weight: 600 !important;
+    }
+
+    .votify-dialog .rz-button.rz-primary {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)) !important;
+        border: none !important;
+    }
+
+    .votify-dialog .rz-button.rz-light {
+        background-color: white !important;
+        color: var(--primary-blue) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+
+    /* Estilos para votación por puntos */
+    .puntos-control-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid #f1f5f9;
+        margin-top: auto;
+    }
+
+    .puntos-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.35rem;
+    }
+
+    .btn-punto-custom {
+        min-width: 34px !important;
+        height: 34px !important;
+        padding: 0 !important;
+        border-radius: 10px !important;
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    }
+
+        .btn-punto-custom:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+    .input-punto-card {
+        width: 48px;
+        height: 34px;
+        text-align: center;
+        border: 2px solid #f1f5f9;
+        border-radius: 10px;
+        background: #f8fafc;
+        font-weight: 800;
+        color: var(--primary-blue);
+        font-size: 1rem;
+        transition: all 0.2s;
+        margin: 0 2px;
+    }
+
+        .input-punto-card:focus {
+            border-color: var(--primary-cyan);
+            background: white;
+            box-shadow: 0 0 0 3px rgba(42, 195, 235, 0.1);
+            outline: none;
+        }
+
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.5);
+        backdrop-filter: blur(4px);
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        animation: fadeInOverlay 0.2s ease;
+    }
+
+    .modal-proyecto-card {
+        background: white;
+        border-radius: 20px;
+        padding: 0;
+        width: 100%;
+        max-width: 640px;
+        max-height: 85vh;
+        overflow: hidden;
+        box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+        animation: slideUpModal 0.25s ease;
+    }
+
+    .modal-proyecto-inner {
+        padding: 2rem;
+        max-height: 85vh;
+        overflow-y: auto;
+    }
+
+    .modal-resumen-voto-card {
+        background: #f8fafc; /* Fondo ligeramente grisáceo para dar contraste a las tarjetas blancas interiores */
+        border-radius: 20px;
+        width: 100%;
+        max-width: 800px;
+        max-height: 90vh; /* Límite de altura máximo */
+        display: flex;
+        flex-direction: column; /* Clave para el scroll interno */
+        box-shadow: 0 25px 50px rgba(15, 23, 42, 0.22);
+        animation: slideUpModal 0.25s ease;
+    }
+
+    /* CABECERA FIJA */
+    .resumen-voto-header {
+        background: white;
+        border-radius: 20px 20px 0 0;
+        padding: 1.5rem 1.5rem 1rem;
+        flex-shrink: 0; /* Evita que la cabecera se encoja */
+        border-bottom: 1px solid #e2e8f0;
+        position: relative;
+    }
+
+        /* Adorno superior en la cabecera */
+        .resumen-voto-header::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-violet), var(--primary-cyan));
+            border-radius: 20px 20px 0 0;
+        }
+
+    /* CUERPO CON SCROLL */
+    .resumen-voto-body {
+        padding: 1.5rem;
+        flex-grow: 1; /* Toma todo el espacio disponible */
+        overflow-y: auto; /* Activa el scroll vertical */
+    }
+
+        /* Estilo del scrollbar interno */
+        .resumen-voto-body::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .resumen-voto-body::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .resumen-voto-body::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 10px;
+        }
+
+            .resumen-voto-body::-webkit-scrollbar-thumb:hover {
+                background: #94a3b8;
+            }
+
+    /* FOOTER FIJO (Botones) */
+    .resumen-voto-footer {
+        background: white;
+        border-radius: 0 0 20px 20px;
+        padding: 1rem 1.5rem;
+        flex-shrink: 0;
+        border-top: 1px solid #e2e8f0;
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.75rem;
+    }
+
+    /* TARJETA INTERIOR DE PROYECTO */
+    .resumen-proyecto-card {
+        background: white;
+        border-radius: 16px;
+        padding: 1.5rem;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 6px -1px rgba(0,0,0,0.03);
+    }
+
+    /* TEXTOS CON GRADIENTE */
+    .text-gradient {
+        background: linear-gradient(90deg, var(--primary-violet), var(--primary-blue));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        display: inline-block;
+    }
+
+    .resumen-voto-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        background: #eef2f7;
+        border-radius: 8px;
+        color: #475569;
+        font-size: 0.85rem;
+        font-weight: 800;
+        padding: 0.45rem 0.75rem;
+    }
+
+    .resumen-voto-comentario {
+        background: #f8fafc;
+        border-left: 3px solid #cbd5e1;
+        border-radius: 8px;
+        color: #334155;
+        font-size: 0.95rem;
+        font-style: italic;
+        padding: 1rem 1.2rem;
+    }
+
+    .modal-archivo-row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.85rem 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        background: #fff;
+        transition: box-shadow 0.2s, border-color 0.2s;
+        text-decoration: none;
+        color: inherit;
+    }
+
+        .modal-archivo-row:hover {
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+            border-color: #bfdbfe;
+        }
+
+    .categoria-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background-color: #f1f5f9;
+        color: var(--text-main);
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 0.35rem 0.9rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        transition: background 0.2s, border-color 0.2s;
+    }
+
+        .categoria-badge:hover {
+            background-color: #e0f2fe;
+            border-color: var(--primary-blue);
+        }
+
+    }
+</style>
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <div class="d-flex align-items-center flex-wrap gap-3">
+            <h1 class="top-nav-title mb-0">@(categoriaActual == null ? "Cargando votaciones..." : $"{categoriaActual.nombre} - Votaciones")</h1>
+            @if (inscripcion != null)
+            {
+                <span class="badge" style="background: var(--primary-violet); color: white; padding: 6px 12px; border-radius: 8px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; margin-top: 4px; align-self: center;">
+                    ROL: @inscripcion.rol
+                </span>
+            }
+        </div>
+        <p class="top-nav-description mb-0">@(categoriaActual?.descripcion ?? "Selecciona una votación para ver los proyectos")</p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+            <Template>
+                <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                    @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                    {
+                        <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                    }
+                    @if (tieneNotificaciones)
+                    {
+                        <div class="notification-dot"></div>
+                    }
+                </div>
+            </Template>
+            <ChildContent>
+                <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+            </ChildContent>
+        </RadzenProfileMenu>
+        <RadzenButton Text="Volver" Icon="arrow_back" class="btn-action-light" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}"))" />
+    </div>
+</div>
+
+<div class="main-container">
+    <div class="content-wrapper">
+
+        <!-- HEADER -->
+        <!-- 🟦 TARJETAS DE VOTACIONES -->
+        <RadzenRow class="rz-mb-4">
+            @if (cargando)
+            {
+                <div class="text-center w-100 rz-p-12">
+                    <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="height: 8px; border-radius: 4px;" />
+                    <RadzenText TextStyle="TextStyle.Body1" class="rz-mt-4 text-muted">Cargando votaciones...</RadzenText>
+                </div>
+            }
+            else if (listaVotaciones != null && listaVotaciones.Any())
+            {
+                <RadzenRow Gap="1rem" class="rz-w-100 rz-mb-4">
+                    @foreach (var votacion in listaVotaciones)
+                    {
+                        bool isSelected = votacionSeleccionadaId == votacion.votacionId;
+                        bool puedeSeleccionar = inscripcion != null &&
+                        (votacion.tipoJurado == 0 || inscripcion.rol == RolDTO.Jurado);
+
+                        <RadzenColumn Size="12" SizeMD="6">
+                            <RadzenCard class="@($"voting-card p-3 {(isSelected ? "selected" : "")}")" @onclick="() => OnVotacionCardClick(votacion)">
+
+                                <div class="d-flex gap-2 mb-3">
+                                    <RadzenIcon Icon="emoji_events" Style="color:#0d6efd" />
+                                    <div>
+                                        <h5 class="mb-0">@votacion.nombre</h5>
+                                        <p class="text-muted small mb-0">Selecciona proyectos para votar</p>
+                                    </div>
+                                </div>
+
+                                @{
+                                    var progreso = CalcularProgresoTiempo(votacion.fechaHoraInicio, votacion.fechaHoraFin);
+                                    var colorGradiente = GetGradientColor(progreso);
+                                }
+
+                                <div class="progress-container-custom" style="height: 8px; background: #e2e8f0; border-radius: 10px; overflow: hidden;">
+                                    <div class="progress-bar-fill"
+                                         style="width: @(progreso.ToString(CultureInfo.InvariantCulture))%;
+                                                                                    height: 100%;
+                                                                                    background: @colorGradiente;
+                                                                                    transition: width 0.5s ease-in-out;">
+                                    </div>
+                                </div>
+
+                                <div class="d-flex justify-content-between mt-1 mb-3">
+                                    <div class="text-muted fw-bold" style="font-size: 0.75rem;">
+                                        @($"{votacion.fechaHoraInicio.ToLocalTime():dd/MM/yyyy HH:mm} - {votacion.fechaHoraFin.ToLocalTime():dd/MM/yyyy HH:mm}")
+                                        <span class="ms-2">
+                                            @if (progreso == 0)
+                                            {
+                                                <span class="text-primary">Próxima</span>
+                                            }
+                                            else if (progreso >= 100)
+                                            {
+                                                <span class="text-secondary">Finalizada</span>
+                                            }
+                                            else if (votacion.pausada)
+                                            {
+                                                <span class="text-danger">Pausada</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-success">En curso</span>
+                                            }
+                                        </span>
+                                    </div>
+                                    <span class="text-muted fw-bold" style="font-size: 0.75rem;">@progreso%</span>
+                                </div>
+
+                                <div style="font-size: 1rem; color: @(puedeSeleccionar ? "var(--text-muted)" : "red");">
+                                    Tipo de jurado:
+                                    <span class="fw-bold" style="color:inherit;">@(votacion.tipoJurado == 0 ? "Jurado Popular" : "Jurado Experto")</span>
+                                </div>
+
+                                <div style="font-size: 1rem; color: var(--text-muted);">
+                                    Modo de votación:
+                                    <span class="fw-bold" style="color:inherit;">
+                                        @if (votacion.modoVotacion == 0)
+                                        {
+                                            <span>Voto simple</span>
+                                        }
+                                        else if (votacion.modoVotacion == 1)
+                                        {
+                                            <span>Voto por puntuación</span>
+                                        }
+                                        else if (votacion.modoVotacion == 2)
+                                        {
+                                            <span>Voto baremado</span>
+                                        }
+                                </span>
+                            </div>
+
+                            <div class="d-flex justify-content-between align-items-center border-top pt-3">
+                                <div class="text-start">
+                                    <div style="font-size: 0.75rem; color: var(--text-muted);">
+                                        @(votacion.modoVotacion == 1 ? "Puntos restantes" :
+                                                                            votacion.modoVotacion == 2 ? "Proyectos por calificar" : "Votos restantes")
+                                </div>
+                                <div style="font-weight: 800; color: var(--primary-teal); font-size: 1.1rem;">
+                                    @(votosDisponiblesPorVotacion.ContainsKey(votacion.votacionId) ? votosDisponiblesPorVotacion[votacion.votacionId] : 0)
+                                </div>
+                            </div>
+                        </div>
+
+                            </RadzenCard>
+                        </RadzenColumn>
+                                }
+                </RadzenRow>
+            }
+            else
+            {
+                <div class="text-center mt-5 text-muted rz-w-100">
+                    <p>No existen votaciones para esta categoría.</p>
+                </div>
+            }
+        </RadzenRow>
+
+        @if (votacionSeleccionada != null)
+        {
+            <div @ref="seccionProyectosRef"></div>
+            <div class="border-top pt-4">
+
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <RadzenText TextStyle="TextStyle.H4">Proyectos: @votacionSeleccionada.nombre</RadzenText>
+                        <RadzenText TextStyle="TextStyle.Body2" class="text-muted">Selecciona uno o varios proyectos</RadzenText>
+                    </div>
+                    <div class="search-container-custom d-flex align-items-center px-3 py-1" style="min-width: 300px;">
+                        <RadzenIcon Icon="search" Style="color: #64748b; font-size: 20px; margin-right: 10px;" />
+                        <RadzenTextBox Placeholder="Buscar proyecto por nombre..."
+                                       Value="@searchQuery"
+                                       @oninput="@(args => searchQuery = args.Value.ToString())"
+                                       class="rz-w-100"
+                                       Style="border: none !important; background: transparent !important; box-shadow: none !important;" />
+                    </div>
+                </div>
+
+                @if (proyectosFiltrados == null)
+                {
+                    <div class="text-center mt-5 text-muted">
+                        <p>Cargando proyectos…</p>
+                    </div>
+                }
+                else if (!ProyectosAMostrar.Any())
+                {
+                    <div class="alert alert-info">@(string.IsNullOrEmpty(searchQuery) ? "No hay proyectos disponibles para esta categoría." : "No se han encontrado proyectos que coincidan con la búsqueda.")</div>
+                }
+                else
+                {
+                    @if (votacionSeleccionada.modoVotacion == 1)
+                    {
+                        <RadzenCard class="p-4 mb-4 rz-border-radius-2" Style="border: 1px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+                            <div class="d-flex justify-content-between align-items-start mb-3">
+                                <div>
+                                    <h4 style="font-weight: bold; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+                                        <RadzenIcon Icon="trending_up" Style="color: #0f172a;" /> Distribuye tus Puntos
+                                    </h4>
+                                    <p class="text-muted mb-0">Tienes <strong>@votacionSeleccionada.puntosMaximos puntos</strong> para distribuir entre los proyectos. Asigna más puntos a los proyectos que consideres mejores.</p>
+                                </div>
+                                <div class="d-flex flex-column gap-2">
+                                    @{
+                                        bool utilityDisabled = votacionSeleccionada.pausada ||
+                                        votacionSeleccionada.fechaHoraFin < DateTime.UtcNow ||
+                                        votacionSeleccionada.fechaHoraInicio > DateTime.UtcNow;
+                                    }
+                                    <RadzenButton Text="Distribuir Igual" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="DistribuirIgual" Disabled="@utilityDisabled" />
+                                    <RadzenButton Text="Reiniciar" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="ReiniciarPuntos" Disabled="@utilityDisabled" />
+                                </div>
+                            </div>
+
+                            <div class="d-flex justify-content-between mb-1 mt-4">
+                                <span class="text-muted" style="font-size: 0.9rem;">Puntos utilizados</span>
+                                <span style="font-weight: bold; color: #1e293b;">@(puntosYaGastados + PuntosUsados) / @votacionSeleccionada.puntosMaximos</span>
+                            </div>
+                            <div class="progress" style="height: 10px; border-radius: 5px; background-color: #e2e8f0;">
+                                <div class="progress-bar @(puntosYaGastados + PuntosUsados == votacionSeleccionada.puntosMaximos ? "bg-success" : (puntosYaGastados + PuntosUsados > votacionSeleccionada.puntosMaximos ? "bg-danger" : "bg-primary"))"
+                                     role="progressbar"
+                                     style="width: @(Math.Min(100, ((puntosYaGastados + PuntosUsados) * 100) / votacionSeleccionada.puntosMaximos))%"
+                                     aria-valuenow="@(puntosYaGastados + PuntosUsados)" aria-valuemin="0" aria-valuemax="@votacionSeleccionada.puntosMaximos"></div>
+                            </div>
+
+                            @if (votacionSeleccionada.puntosMaximos - (puntosYaGastados + PuntosUsados) > 0)
+                            {
+                                <div class="mt-3 p-3 rounded" style="background-color: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; display: flex; align-items: center; gap: 8px;">
+                                    <RadzenIcon Icon="error_outline" /> Te quedan @(votacionSeleccionada.puntosMaximos - puntosYaGastados - PuntosUsados) puntos por distribuir
+                                </div>
+                            }
+                        </RadzenCard>
+                    }
+
+                    <div class="proyectos-carousel">
+                        @foreach (var proyecto in ProyectosAMostrar)
+                        {
+                            bool autovoto = votacionSeleccionada.autovoto;
+                            bool esMiProyecto = proyecto.usuarioId == usuarioLogeado.usuarioId;
+                            bool seleccionado = proyectoSeleccionado?.proyectoId == proyecto.proyectoId;
+                            bool votado = idsProyectosVotados.Contains(proyecto.proyectoId);
+                            bool autovotoDeshabilitadoParaMi = esMiProyecto && !autovoto;
+                            bool esModoPuntos = votacionSeleccionada.modoVotacion == 1;
+                            bool sinVotos = !esModoPuntos && votosRestantes <= 0 && !seleccionado && !votado;
+
+
+                            <div class="proyecto-item-container @(autovotoDeshabilitadoParaMi ? "disabled-autovoto-container" : "")" @onclick="() => { if (!esModoPuntos) SeleccionarProyecto(proyecto); }">
+                                <div class="@($"proyecto-card {(votado ? "votado" : (seleccionado ? "selected" : ""))} {(autovotoDeshabilitadoParaMi ? "disabled-autovoto" : "")} {(sinVotos ? "no-votes-left" : "")}")">
+
+                                    @if (!string.IsNullOrEmpty(proyecto.urlPortada))
+                                    {
+                                        <img src="@proyecto.urlPortada" alt="Portada de @proyecto.Titulo" class="proyecto-portada" />
+                                    }
+                                    else
+                                    {
+                                        <div class="proyecto-portada d-flex align-items-center justify-content-center bg-light">
+                                            <RadzenIcon Icon="image" Style="font-size: 3rem; color: #cbd5e1;" />
+                                        </div>
+                                    }
+
+                                    <div class="proyecto-content">
+                                        <div class="d-flex justify-content-between align-items-start mb-2">
+                                            <h4 class="proyecto-titulo mb-0">@proyecto.Titulo</h4>
+                                            @if (esMiProyecto)
+                                            {
+                                                @if (!autovoto)
+                                                {
+                                                    <div class="autovoto-badge">
+                                                        <RadzenIcon Icon="block" Style="font-size: 16px;" />
+                                                        Autovoto
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="autovoto-badge" style="background:#fde68a;color:#92400e;border:1px solid #facc15;">
+                                                        <RadzenIcon Icon="stars" Style="font-size: 16px;" />
+                                                        Autovoto
+                                                    </div>
+                                                }
+                                            }
+
+                                        </div>
+                                        <p class="proyecto-desc">@proyecto.Descripcion</p>
+                                        <button class="btn btn-link p-0 mb-2"
+                                                style="font-size: 0.8rem; color: var(--primary-blue); text-decoration: none;"
+                                                @onclick:stopPropagation="true"
+                                                @onclick="() => AbrirModalProyecto(proyecto)">
+                                            Ver más →
+                                        </button>
+
+                                        <div class="proyecto-autor">
+                                            Autor: @(proyecto.Usuario?.nombre ?? "Autor Desconocido") <br />
+                                        </div>
+
+                                        @if (votado)
+                                        {
+                                            <div class="voted-status-text">
+                                                <span>Ya votado</span> <RadzenIcon Icon="check_circle" Style="font-size: 22px;" />
+                                            </div>
+                                        }
+                                        else if (seleccionado && !esModoPuntos)
+                                        {
+                                            <div class="voted-status-text">
+                                                <span>Seleccionado</span> <RadzenIcon Icon="check_circle" Style="font-size: 22px;" />
+                                            </div>
+                                        }
+                                        else if (!esModoPuntos)
+                                        {
+                                            <div class="voted-status-text unselected">
+                                                <span>No seleccionado</span> <RadzenIcon Icon="radio_button_unchecked" Style="font-size: 20px;" />
+                                            </div>
+                                        }
+
+                                        @if (esModoPuntos)
+                                        {
+                                            bool votacionInactiva = votacionSeleccionada.pausada ||
+                                            votacionSeleccionada.fechaHoraFin < DateTime.UtcNow ||
+                                            votacionSeleccionada.fechaHoraInicio > DateTime.UtcNow;
+                                            bool deshabilitarControles = autovotoDeshabilitadoParaMi || votado || votacionInactiva;
+
+                                            <div class="puntos-control-card" @onclick:stopPropagation="true">
+                                                <div class="puntos-row">
+                                                    <RadzenButton Icon="keyboard_double_arrow_left"
+                                                                  class="btn-punto-custom"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Disabled="@deshabilitarControles"
+                                                                  Click="@(() => CambiarPuntos(proyecto.proyectoId, -10))" />
+
+                                                    <RadzenButton Icon="remove"
+                                                                  class="btn-punto-custom"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Disabled="@deshabilitarControles"
+                                                                  Click="@(() => CambiarPuntos(proyecto.proyectoId, -1))" />
+
+                                                    <input type="number" class="input-punto-card" disabled="@deshabilitarControles"
+                                                           value="@(puntosPorProyecto.ContainsKey(proyecto.proyectoId) ? puntosPorProyecto[proyecto.proyectoId] : 0)"
+                                                           @onchange="(e) => InputPuntosChanged(proyecto.proyectoId, e)"
+                                                           min="0" max="@votacionSeleccionada.puntosMaximos" />
+
+                                                    <RadzenButton Icon="add"
+                                                                  class="btn-punto-custom"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Disabled="@deshabilitarControles"
+                                                                  Click="@(() => CambiarPuntos(proyecto.proyectoId, 1))" />
+
+                                                    <RadzenButton Icon="keyboard_double_arrow_right"
+                                                                  class="btn-punto-custom"
+                                                                  ButtonStyle="ButtonStyle.Light"
+                                                                  Disabled="@deshabilitarControles"
+                                                                  Click="@(() => CambiarPuntos(proyecto.proyectoId, 10))" />
+                                                </div>
+
+                                                @if (votacionSeleccionada.comentarios && (puntosPorProyecto.ContainsKey(proyecto.proyectoId) && puntosPorProyecto[proyecto.proyectoId] > 0))
+                                                {
+                                                    <div class="mt-2" style="border-top: 1px dashed #e2e8f0; padding-top: 8px;">
+                                                        <RadzenTextArea Placeholder="@(votacionSeleccionada.comentariosObligatorios ? "Comentario obligatorio..." : "Comentario opcional...")"
+                                                                        Value="@(comentariosPorProyecto.ContainsKey(proyecto.proyectoId) ? comentariosPorProyecto[proyecto.proyectoId] : "")"
+                                                                        Change="@(args => comentariosPorProyecto[proyecto.proyectoId] = args)"
+                                                                        @oninput="@(args => { comentariosPorProyecto[proyecto.proyectoId] = args.Value?.ToString() ?? ""; StateHasChanged(); })"
+                                                                        Style="@($"width: 100%; height: 60px; font-size: 0.85rem; border-radius: 8px; border: 1px solid {(votacionSeleccionada.comentariosObligatorios && (!comentariosPorProyecto.ContainsKey(proyecto.proyectoId) || string.IsNullOrWhiteSpace(comentariosPorProyecto[proyecto.proyectoId])) ? "#fca5a5" : "#cbd5e1")};")" />
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex flex-wrap gap-2 mt-auto pt-3">
+                                                @if (proyecto.Categorias != null && proyecto.Categorias.Any())
+                                                {
+                                                    @foreach (var cat in proyecto.Categorias)
+                                                    {
+                                                        <span class="pill-categoria">@cat.nombre</span>
+                                                    }
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                }
+                @if (votacionSeleccionada.modoVotacion != 1 && ProyectosYaVotados.Any())
+                {
+                    <div class="mt-3 mb-4">
+                        <button class="btn btn-link p-0 d-flex align-items-center gap-2"
+                                style="font-size: 0.9rem; text-decoration: none;"
+                                @onclick="() => mostrarProyectosVotados = !mostrarProyectosVotados">
+                            <RadzenIcon Icon="@(mostrarProyectosVotados ? "expand_less" : "expand_more")" />
+                            Proyectos ya votados (@ProyectosYaVotados.Count())
+                        </button>
+
+                        @if (mostrarProyectosVotados)
+                        {
+                            <div class="proyectos-carousel mt-3">
+                                @foreach (var proyecto in ProyectosYaVotados)
+                                {
+                                    <div class="proyecto-item-container">
+                                        <div class="proyecto-card votado">
+                                            @if (!string.IsNullOrEmpty(proyecto.urlPortada))
+                                            {
+                                                <img src="@proyecto.urlPortada" alt="Portada de @proyecto.Titulo" class="proyecto-portada" />
+                                            }
+                                            else
+                                            {
+                                                <div class="proyecto-portada d-flex align-items-center justify-content-center bg-light">
+                                                    <RadzenIcon Icon="image" Style="font-size: 3rem; color: #cbd5e1;" />
+                                                </div>
+                                            }
+                                            <div class="proyecto-content">
+                                                <h4 class="proyecto-titulo mb-0">@proyecto.Titulo</h4>
+                                                <p class="proyecto-desc">@proyecto.Descripcion</p>
+                                                <button class="btn btn-link p-0 mb-2"
+                                                        style="font-size: 0.8rem; color: var(--primary-blue); text-decoration: none;"
+                                                        @onclick:stopPropagation="true"
+                                                        @onclick="() => AbrirModalProyecto(proyecto)">
+                                                    Ver más →
+                                                </button>
+                                                <div class="proyecto-autor">
+                                                    Autor: @(proyecto.Usuario?.nombre ?? "Autor Desconocido")
+                                                </div>
+                                                <div class="voted-status-text">
+                                                    <span>Ya votado</span>
+                                                    <RadzenIcon Icon="check_circle" Style="font-size: 22px;" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+                <!-- 🟩 PANEL DE VOTO -->
+                @if (votacionSeleccionada.modoVotacion != 1)
+                {
+                    <div @ref="panelVotoRef"></div>
+                    <RadzenCard class="p-4">
+                        <RadzenText TextStyle="TextStyle.H5">Tu votación</RadzenText>
+
+                        @if (proyectoSeleccionado != null)
+                        {
+                            <p>Seleccionado: <strong>@proyectoSeleccionado.Titulo</strong></p>
+                        }
+                        else
+                        {
+                            <p class="text-muted">Selecciona un proyecto arriba</p>
+                        }
+
+                        @if (votacionSeleccionada?.modoVotacion == 2 && baremosVotoActual.Any()) // votación con baremos
+                        {
+                            <div class="mt-4 mb-4">
+                                <RadzenLabel Text="Puntua cada dimensión" />
+
+                                @foreach (var baremo in baremosVotoActual)
+                                {
+                                    <div class="mb-4 p-3 border rounded shadow-sm bg-white">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <RadzenLabel Text="@baremo.nombre" />
+                                            <span class="badge rounded-pill bg-primary">
+                                                Puntuación: @baremo.valor
+                                            </span>
+                                        </div>
+
+                                        <div class="row g-3">
+                                            <div class="@(votacionSeleccionada.comentarios ? "col-md-6" : "col-12")">
+                                                <RadzenSelectBar @bind-Value="@baremo.valor" TValue="int" Size="ButtonSize.Small" class="w-100">
+                                                    <Items>
+                                                        @for (int i = 1; i <= 10; i++)
+                                                        {
+                                                            <RadzenSelectBarItem Text="@i.ToString()" Value="@i" />
+                                                        }
+                                                    </Items>
+                                                </RadzenSelectBar>
+                                            </div>
+                                            @if (votacionSeleccionada.comentarios)
+                                            {
+                                                <div class="col-md-6">
+                                                    <RadzenTextArea Value="@baremo.comentarioDimensionValor"
+                                                                    @oninput="@(args => baremo.comentarioDimensionValor = args.Value.ToString())"
+                                                                    Placeholder="@(votacionSeleccionada.comentariosObligatorios ? "Comentario obligatorio" : "Escribe un comentario opcional...")"
+                                                                    Class="w-100"
+                                                                    Rows="2"
+                                                                    Style="@($"font-size: 0.85rem; border: 1px solid {(votacionSeleccionada.comentariosObligatorios && string.IsNullOrWhiteSpace(baremo.comentarioDimensionValor) ? "#fca5a5" : "#cbd5e1")};")" />
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+
+                        @if (votacionSeleccionada.comentarios)
+                        {
+                            <div class="mt-4 p-3 rounded" style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
+                                <div class="d-flex align-items-center mb-2">
+                                    <RadzenIcon Icon="chat_bubble_outline" Style="color: var(--primary-teal); margin-right: 8px;" />
+                                    <RadzenLabel Text="@(votacionSeleccionada.comentariosObligatorios ? "Comentario (Obligatorio)" : "Comentario (Opcional)")"
+                                                 Style="@(votacionSeleccionada.comentariosObligatorios ? "font-weight: 600; color: #dc2626;" : "font-weight: 600; color: #475569;")" />
+                                </div>
+                                <RadzenTextArea Value="@comentario"
+                                                Change="@(args => comentario = args)"
+                                                @oninput="@(args => comentario = args.Value?.ToString() ?? "")"
+                                                Style="width: 100%; height: 100px; border-radius: 8px; border: 1px solid #cbd5e1;"
+                                                Placeholder="Escribe tu opinión sobre este proyecto..." />
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="mt-4 p-3 rounded d-flex align-items-center" style="background-color: #f1f5f9; border: 1px dashed #cbd5e1; color: #64748b;">
+                                <RadzenIcon Icon="comments_disabled" Style="margin-right: 8px; font-size: 20px;" />
+                                <span style="font-size: 0.95rem;">Los comentarios están deshabilitados para esta votación.</span>
+                            </div>
+                        }
+
+                        <div class="mt-3 d-flex align-items-center justify-content-between">
+                            @if (votacionSeleccionada.pausada)
+                            {
+                                <div class="d-flex align-items-center px-3 py-2 rounded" style="background-color: #fee2e2; border: 1px solid #fecaca; color: #dc2626;">
+                                    <RadzenIcon Icon="pause_circle_outline" Style="font-size: 20px; margin-right: 8px;" />
+                                    <span style="font-weight: 600; font-size: 0.9rem;">Votación pausada</span>
+                                </div>
+                            }
+                            else if (votacionSeleccionada.fechaHoraFin < DateTime.UtcNow)
+                            {
+                                <div class="d-flex align-items-center px-3 py-2 rounded" style="background-color: #fef2f2; border: 1px solid #fee2e2; color: #dc2626;">
+                                    <RadzenIcon Icon="event_busy" Style="font-size: 20px; margin-right: 8px;" />
+                                    <span style="font-weight: 600; font-size: 0.9rem;">Votación finalizada</span>
+                                </div>
+                            }
+                            else if (votacionSeleccionada.fechaHoraInicio > DateTime.UtcNow)
+                            {
+                                <div class="d-flex align-items-center px-3 py-2 rounded" style="background-color: #DEFBFF; border: 1px solid #C4F4FF; color: #2AC3EB;">
+                                    <RadzenIcon Icon="calendar_today" Style="font-size: 20px; margin-right: 8px;" />
+                                    <span style="font-weight: 600; font-size: 0.9rem;">Votación próxima</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <span></span> @* Espaciador para mantener el botón a la derecha *@
+                            }
+
+                            <RadzenButton Text="Enviar voto"
+                                          Icon="send"
+                                          class="btn-action-teal"
+                                          Disabled="@(proyectoSeleccionado == null || votosRestantes <= 0 || votacionSeleccionada.pausada || votacionSeleccionada.fechaHoraFin < DateTime.UtcNow || votacionSeleccionada.fechaHoraInicio > DateTime.UtcNow || (votacionSeleccionada.comentarios && votacionSeleccionada.comentariosObligatorios && string.IsNullOrWhiteSpace(comentario)) || (votacionSeleccionada.modoVotacion == 2 && baremosVotoActual.Any(b => b.valor == 0)) || (votacionSeleccionada.modoVotacion == 2 && votacionSeleccionada.comentariosObligatorios && baremosVotoActual.Any(b => string.IsNullOrWhiteSpace(b.comentarioDimensionValor))))"
+                                          Click="@ManejarClickVotar" />
+                        </div>
+
+                        @if (votacionSeleccionada != null)
+                        {
+                            <p class="text-muted small mt-2">
+                                Votos disponibles para esta votación: <strong>@votosRestantes</strong>
+                            </p>
+                        }
+                    </RadzenCard>
+                }
+                else
+                {
+                    <RadzenCard class="p-4 bg-light">
+                        @if (votacionSeleccionada.comentarios)
+                        {
+                            <div class="mb-4 p-3 rounded" style="background-color: #f8fafc; border: 1px dashed #cbd5e1; color: #64748b;">
+                                <div class="d-flex align-items-center">
+                                    <RadzenIcon Icon="info" Style="margin-right: 8px; font-size: 20px; color: var(--primary-teal);" />
+                                    <span style="font-size: 0.9rem;">Escribe tus comentarios directamente en la tarjeta de cada proyecto puntuado.</span>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="mt-4 p-3 rounded d-flex align-items-center" style="background-color: #f1f5f9; border: 1px dashed #cbd5e1; color: #64748b;">
+                                <RadzenIcon Icon="comments_disabled" Style="margin-right: 8px; font-size: 20px;" />
+                                <span style="font-size: 0.95rem;">Los comentarios están deshabilitados para esta votación.</span>
+                            </div>
+                        }
+
+                        <div class="d-flex align-items-center justify-content-between">
+                            @if (votacionSeleccionada.pausada)
+                            {
+                                <div class="d-flex align-items-center px-3 py-2 rounded" style="background-color: #fee2e2; border: 1px solid #fecaca; color: #dc2626;">
+                                    <RadzenIcon Icon="pause_circle_outline" Style="font-size: 20px; margin-right: 8px;" />
+                                    <span style="font-weight: 600; font-size: 0.9rem;">Votación pausada</span>
+                                </div>
+                            }
+                            else if (votacionSeleccionada.fechaHoraFin < DateTime.UtcNow)
+                            {
+                                <div class="d-flex align-items-center px-3 py-2 rounded" style="background-color: #fef2f2; border: 1px solid #fee2e2; color: #dc2626;">
+                                    <RadzenIcon Icon="event_busy" Style="font-size: 20px; margin-right: 8px;" />
+                                    <span style="font-weight: 600; font-size: 0.9rem;">Votación finalizada</span>
+                                </div>
+                            }
+                            else if (votacionSeleccionada.fechaHoraInicio > DateTime.UtcNow)
+                            {
+                                <div class="d-flex align-items-center px-3 py-2 rounded" style="background-color: #DEFBFF; border: 1px solid #C4F4FF; color: #2AC3EB;">
+                                    <RadzenIcon Icon="calendar_today" Style="font-size: 20px; margin-right: 8px;" />
+                                    <span style="font-weight: 600; font-size: 0.9rem;">Votación próxima</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <span></span>
+                            }
+
+                            <div>
+                                <RadzenButton Text="Enviar puntos"
+                                              Icon="send"
+                                              class="btn-action-teal"
+                                              Disabled="@(votosRestantes <= 0 || PuntosUsados == 0 || votacionSeleccionada.pausada || votacionSeleccionada.fechaHoraFin < DateTime.UtcNow || votacionSeleccionada.fechaHoraInicio > DateTime.UtcNow || !ComentariosPuntosValidos)"
+                                              Click="@ManejarClickVotar" />
+                            </div>
+                        </div>
+                    </RadzenCard>
+                }
+
+            </div>
+        }
+
+        else
+        {
+            <div class="text-center mt-5 text-muted fade-in" style="padding: 3rem 0;">
+                <RadzenIcon Icon="emoji_events" Style="font-size: 80px; color: var(--primary-blue); opacity: 0.6;" class="rz-mb-4" />
+                <RadzenText TextStyle="TextStyle.H5" Style="color: var(--primary-blue); font-weight: 600;">Selecciona una votación</RadzenText>
+                <RadzenText TextStyle="TextStyle.Body1" class="text-muted rz-mt-2">Haz clic en una de las tarjetas para ver los proyectos participantes</RadzenText>
+            </div>
+        }
+
+    </div>
+    @if (mostrarResumenVoto && votacionSeleccionada != null)
+    {
+        <div class="modal-overlay" @onclick="CerrarResumenVoto">
+            <div class="modal-resumen-voto-card" @onclick:stopPropagation="true">
+
+                <div class="resumen-voto-header">
+                    <div class="d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <h3 class="fw-bold mb-1 text-gradient">Resumen de tu voto</h3>
+                            <p class="text-muted mb-2">
+                                Categoría: <strong style="color: var(--primary-teal);">@(categoriaActual?.nombre ?? "Sin categoría")</strong>
+                                <span class="mx-2" style="color: #cbd5e1;">|</span>
+                                Votación: <strong style="color: var(--primary-blue);">@votacionSeleccionada.nombre</strong>
+                            </p>
+                            <span class="resumen-voto-chip" style="background: #f1f5f9; border: 1px solid #e2e8f0;">
+                                <RadzenIcon Icon="how_to_vote" Style="font-size: 1rem; color: var(--primary-violet);" />
+                                <span style="color: #475569;">@ModoVotacionTexto(votacionSeleccionada)</span>
+                            </span>
+                        </div>
+                        <button class="btn btn-link p-0" style="color: #94a3b8; transition: color 0.2s;" @onclick="CerrarResumenVoto">
+                            <RadzenIcon Icon="close" Style="font-size: 1.5rem;" />
+                        </button>
+                    </div>
+                </div>
+
+                <div class="resumen-voto-body">
+
+                    @if (votacionSeleccionada.modoVotacion == 1)
+                    {
+                        <div class="d-flex flex-column gap-3">
+                            @foreach (var asignacion in puntosPorProyecto.Where(kvp => kvp.Value > 0))
+                            {
+                                var proyecto = todosLosProyectos?.FirstOrDefault(p => p.proyectoId == asignacion.Key);
+                                if (proyecto != null)
+                                {
+                                    <div class="resumen-proyecto-card">
+                                        <div class="d-flex justify-content-between align-items-start gap-3">
+                                            <div>
+                                                <h5 class="fw-bold mb-1 text-gradient">@proyecto.Titulo</h5>
+                                                <span class="resumen-voto-chip px-2 py-1 mt-1" style="font-size: 0.8rem; background: #f8fafc;">
+                                                    <RadzenIcon Icon="person" Style="font-size: 0.9rem;" />
+                                                    @(proyecto.Usuario?.nombre ?? "Autor Desconocido")
+                                                </span>
+                                            </div>
+                                            <span class="badge" style="background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; padding: 0.6rem 1rem; border-radius: 8px; font-size: 1rem;">@asignacion.Value pts</span>
+                                        </div>
+                                        @if (comentariosPorProyecto.TryGetValue(asignacion.Key, out var comentarioProyecto) && !string.IsNullOrWhiteSpace(comentarioProyecto))
+                                        {
+                                            <div class="resumen-voto-comentario mt-3" style="border-left-color: var(--primary-cyan);">"@comentarioProyecto"</div>
+                                        }
+                                    </div>
+                                }
+                            }
+                        </div>
+                    }
+                    else if (proyectoSeleccionado != null)
+                    {
+                        <div class="resumen-proyecto-card">
+                            <div class="mb-3 border-bottom pb-3">
+                                <h4 class="fw-bold mb-2 text-gradient">@proyectoSeleccionado.Titulo</h4>
+                                <span class="resumen-voto-chip px-2 py-1" style="background: #f8fafc; border: 1px solid #f1f5f9;">
+                                    <RadzenIcon Icon="person" Style="font-size: 0.9rem; color: #64748b;" />
+                                    <span style="color: #64748b;">@(proyectoSeleccionado.Usuario?.nombre ?? "Autor Desconocido")</span>
+                                </span>
+                            </div>
+
+                            @if (votacionSeleccionada.modoVotacion == 2 && baremosVotoActual.Any())
+                            {
+                                <div class="d-flex flex-wrap gap-3">
+                                    @foreach (var baremo in baremosVotoActual)
+                                    {
+                                        bool tieneComentario = !string.IsNullOrWhiteSpace(baremo.comentarioDimensionValor);
+
+                                        if (tieneComentario)
+                                        {
+                                            <div style="width: 100%;">
+                                                <div style="display: flex; flex-direction: column; align-items: flex-start;">
+                                                    <div style="display: inline-flex; height: 34px; border-radius: 8px 8px 0 0; overflow: hidden; z-index: 2; margin-bottom: -1px; border: 1px solid #cbd5e1; border-bottom: none;">
+                                                        <div style="background: linear-gradient(90deg, var(--primary-violet, #6366f1), var(--primary-blue, #3b82f6)); color: white; padding: 0 14px; display: flex; align-items: center; font-weight: 600; font-size: 0.85rem; letter-spacing: 0.02em;">
+                                                            @baremo.nombre
+                                                        </div>
+                                                        <div style="background: linear-gradient(90deg, var(--primary-blue, #3b82f6), var(--primary-cyan, #0ea5e9)); color: white; padding: 0 14px; display: flex; align-items: center; font-weight: 800; font-size: 0.95rem; box-shadow: inset 1px 0 0 rgba(255,255,255,0.25);">
+                                                            @baremo.valor
+                                                        </div>
+                                                    </div>
+                                                    <div style="width: 100%; border: 1px solid #cbd5e1; border-radius: 0 8px 8px 8px; padding: 1.25rem; background: #f8fafc; color: #475569; font-style: italic; font-size: 0.95rem; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02); z-index: 1;">
+                                                        "@baremo.comentarioDimensionValor"
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div style="display: inline-flex; height: 34px; border-radius: 8px; overflow: hidden; box-shadow: 0 3px 6px rgba(0,0,0,0.08); border: 1px solid rgba(255,255,255,0.1);">
+                                                <div style="background: linear-gradient(90deg, var(--primary-violet, #6366f1), var(--primary-blue, #3b82f6)); color: white; padding: 0 14px; display: flex; align-items: center; font-weight: 600; font-size: 0.85rem; letter-spacing: 0.02em;">
+                                                    @baremo.nombre
+                                                </div>
+                                                <div style="background: linear-gradient(90deg, var(--primary-blue, #3b82f6), var(--primary-cyan, #0ea5e9)); color: white; padding: 0 14px; display: flex; align-items: center; font-weight: 800; font-size: 0.95rem; box-shadow: inset 1px 0 0 rgba(255,255,255,0.25);">
+                                                    @baremo.valor
+                                                </div>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(comentario))
+                            {
+                                <div class="mt-4 pt-3" style="border-top: 1px dashed #e2e8f0;">
+                                    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 0.8rem; font-weight: 700; color: var(--primary-teal); text-transform: uppercase; letter-spacing: 0.05em;">
+                                        <RadzenIcon Icon="chat_bubble_outline" Style="font-size: 1.1rem;" />
+                                        Comentario general
+                                    </div>
+                                    <div style="background: #f8fafc; padding: 1rem; border-radius: 8px; border-left: 3px solid var(--primary-teal); color: #334155; font-style: italic;">
+                                        "@comentario"
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="resumen-voto-footer">
+                    <RadzenButton Text="Cancelar" ButtonStyle="ButtonStyle.Light" Click="CerrarResumenVoto" Style="border-radius: 8px;" />
+                    <RadzenButton Text="Confirmar voto" Icon="send" class="btn-action-teal" Click="EmitirVotoConfirmado" Style="border-radius: 8px; background: linear-gradient(90deg, var(--primary-blue), var(--primary-cyan)); border: none;" />
+                </div>
+
+            </div>
+        </div>
+    }
+    @if (proyectoModal != null)
+    {
+        <div class="modal-overlay" @onclick="CerrarModalProyecto">
+            <div class="modal-proyecto-card" @onclick:stopPropagation="true">
+                <div class="modal-proyecto-inner">
+                    <!-- Título + Autor --->
+                    <div class="d-flex justify-content-between align-items-start mb-4">
+                        <div>
+                            <h3 style="font-weight: 700; color: #1e293b; margin: 0 0 0.25rem 0;">
+                                @proyectoModal.Titulo
+                            </h3>
+                            <div style="display: flex; align-items: center; gap: 6px; color: #64748b; font-size: 0.9rem;">
+                                <RadzenIcon Icon="person" Style="font-size: 1rem; color: var(--primary-violet);" />
+                                <span style="font-weight: 600;">@(proyectoModal.Usuario?.nombre ?? "Autor Desconocido")</span>
+                            </div>
+                        </div>
+                        <button class="btn btn-link p-0" style="color: #94a3b8;" @onclick="CerrarModalProyecto">
+                            <RadzenIcon Icon="close" Style="font-size: 1.5rem;" />
+                        </button>
+                    </div>
+
+                    <!-- Portada --->
+                    @if (!string.IsNullOrEmpty(proyectoModal.urlPortada))
+                    {
+                        <img src="@proyectoModal.urlPortada"
+                             alt="Portada"
+                             style="width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin-bottom: 1.5rem;" />
+                    }
+
+                    <!-- Categorías --->
+                    @if (proyectoModal.Categorias != null && proyectoModal.Categorias.Any())
+                    {
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <RadzenIcon Icon="label" Style="font-size: 1.3rem; color: var(--primary-blue);" />
+                            <h5 class="fw-bold mb-0" style="font-size: 1.1rem; color: #1e293b;">Categorías</h5>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-4">
+                            @foreach (var cat in proyectoModal.Categorias)
+                            {
+                                <span class="categoria-badge">@cat.nombre</span>
+                            }
+                        </div>
+                    }
+
+                    <!-- Descripción --->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <RadzenIcon Icon="description" Style="font-size: 1.3rem; color: var(--primary-blue);" />
+                            <h5 class="fw-bold mb-0" style="font-size: 1.1rem; color: #1e293b;">Descripción del Proyecto</h5>
+                        </div>
+                        <p style="color: #334155; line-height: 1.7; white-space: pre-wrap; margin: 0;">
+                            @proyectoModal.Descripcion
+                        </p>
+                    </div>
+
+                    <!-- Archivos --->
+                    @if (archivosModal != null && archivosModal.Any())
+                    {
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-3">
+                                <RadzenIcon Icon="folder_open" Style="font-size: 1.3rem; color: var(--primary-blue);" />
+                                <h5 class="fw-bold mb-0" style="font-size: 1.1rem; color: #1e293b;">Archivos del Proyecto</h5>
+                            </div>
+                            <div class="d-flex flex-column gap-2">
+                                @foreach (var archivo in archivosModal)
+                                {
+                                    <div class="modal-archivo-row" style="cursor: pointer;"
+                                         @onclick="() => DescargarArchivoModal(archivo)">
+                                        <div style="color: var(--primary-blue); flex-shrink: 0;">
+                                            <RadzenIcon Icon="@ObtenerIconoArchivo(archivo.nombreArchivo)" />
+                                        </div>
+                                        <div style="flex: 1; min-width: 0;">
+                                            <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-main);
+                                                                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                                @archivo.nombreArchivo
+                                            </div>
+                                            <div style="font-size: 0.75rem; color: var(--text-muted);">
+                                                @FormatearTamano(archivo.tamanoArchivo)
+                                            </div>
+                                        </div>
+                                        <RadzenIcon Icon="download" Style="font-size: 1rem; color: #94a3b8; flex-shrink: 0;" />
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else if (archivosModal != null)
+                    {
+                        <div style="text-align: center; padding: 1.5rem; color: #94a3b8;">
+                            <RadzenIcon Icon="folder_open" Style="font-size: 2rem; color: #cbd5e1;" />
+                            <p class="mt-2 mb-0" style="font-size: 0.9rem;">Sin archivos adjuntos.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="text-center py-3 text-muted" style="font-size: 0.9rem;">
+                            <RadzenIcon Icon="hourglass_empty" /> Cargando archivos...
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public int eventoId { get; set; }
+    [Parameter] public int categoriaId { get; set; }
+
+    private bool cargando = true;
+    private ElementReference seccionProyectosRef;
+    private ElementReference panelVotoRef;
+
+    private UsuarioDTO usuarioLogeado;
+    private bool tieneNotificaciones = false;
+    private CategoriaDTO categoriaActual;
+    private List<VotacionDTO> listaVotaciones;
+    private VotacionDTO votacionSeleccionada;
+    private int? votacionSeleccionadaId;
+
+    private List<ProyectoDTO> todosLosProyectos;
+    private List<ProyectoDTO> proyectosFiltrados;
+    private bool mostrarProyectosVotados = false;
+    private bool mostrarResumenVoto = false;
+    private ProyectoDTO proyectoModal = null;
+    private List<ArchivoProyectoDTO> archivosModal = null;
+
+    private string searchQuery = "";
+    private IEnumerable<ProyectoDTO> ProyectosAMostrar =>
+    proyectosFiltrados == null
+        ? Enumerable.Empty<ProyectoDTO>()
+        : proyectosFiltrados.Where(p =>
+            (votacionSeleccionada?.modoVotacion == 1 ||
+             !idsProyectosVotados.Contains(p.proyectoId) ||
+             !string.IsNullOrWhiteSpace(searchQuery)) &&
+            (string.IsNullOrWhiteSpace(searchQuery) ||
+             p.Titulo.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)));
+    private IEnumerable<ProyectoDTO> ProyectosYaVotados =>
+        proyectosFiltrados == null
+            ? Enumerable.Empty<ProyectoDTO>()
+            : proyectosFiltrados.Where(p => idsProyectosVotados.Contains(p.proyectoId));
+    private ProyectoDTO proyectoSeleccionado;
+    private List<int> idsProyectosVotados = new();
+
+    private string comentario = "";
+    private Dictionary<int, string> comentariosPorProyecto = new();
+    private int votosRestantes;
+    private int puntosYaGastados = 0;
+
+    private InscripcionDTO inscripcion;
+
+    private Dictionary<int, int> votosDisponiblesPorVotacion = new Dictionary<int, int>();
+
+    private List<DimensionValorDTO> baremosVotoActual = new List<DimensionValorDTO>();
+
+    private Dictionary<int, int> puntosPorProyecto = new Dictionary<int, int>();
+    private int PuntosUsados => puntosPorProyecto.Values.Sum();
+
+    private bool ComentariosPuntosValidos =>
+        votacionSeleccionada == null ||
+        !votacionSeleccionada.comentarios ||
+        !votacionSeleccionada.comentariosObligatorios ||
+        puntosPorProyecto.All(kvp =>
+            kvp.Value == 0 ||
+            (comentariosPorProyecto.ContainsKey(kvp.Key) && !string.IsNullOrWhiteSpace(comentariosPorProyecto[kvp.Key])));
+
+    private async Task ScrollA(ElementReference elemento)
+    {
+        await JS.InvokeVoidAsync("scrollToElement", elemento);
+    }
+
+    private void InicializarPuntosPorProyecto()
+    {
+        puntosPorProyecto.Clear();
+        if (proyectosFiltrados != null)
+        {
+            foreach (var p in proyectosFiltrados)
+            {
+                puntosPorProyecto[p.proyectoId] = 0;
+            }
+        }
+    }
+
+    private void CambiarPuntos(int proyectoId, int cantidad)
+    {
+        if (!puntosPorProyecto.ContainsKey(proyectoId)) puntosPorProyecto[proyectoId] = 0;
+
+        int actuales = puntosPorProyecto[proyectoId];
+        int nuevos = actuales + cantidad;
+
+        if (nuevos < 0) nuevos = 0;
+
+        int diferencia = nuevos - actuales;
+        int puntosDisponiblesAhora = votacionSeleccionada.puntosMaximos - puntosYaGastados;
+
+        if (diferencia > 0 && PuntosUsados + diferencia > puntosDisponiblesAhora)
+        {
+            diferencia = puntosDisponiblesAhora - PuntosUsados;
+            nuevos = actuales + diferencia;
+        }
+
+        puntosPorProyecto[proyectoId] = nuevos;
+    }
+
+    private void InputPuntosChanged(int proyectoId, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int nuevoValor))
+        {
+            if (nuevoValor < 0) nuevoValor = 0;
+
+            int actual = puntosPorProyecto.ContainsKey(proyectoId) ? puntosPorProyecto[proyectoId] : 0;
+            int otrosPuntosSesion = PuntosUsados - actual;
+            int puntosDisponiblesAhora = votacionSeleccionada.puntosMaximos - puntosYaGastados;
+
+            if (otrosPuntosSesion + nuevoValor > puntosDisponiblesAhora)
+            {
+                nuevoValor = puntosDisponiblesAhora - otrosPuntosSesion;
+            }
+
+            puntosPorProyecto[proyectoId] = nuevoValor;
+        }
+    }
+
+    private void DistribuirIgual()
+    {
+        if (!ProyectosAMostrar.Any()) return;
+
+        var proyectosValidos = ProyectosAMostrar.Where(p =>
+            (votacionSeleccionada.autovoto || p.usuarioId != usuarioLogeado.usuarioId) && !idsProyectosVotados.Contains(p.proyectoId)).ToList();
+
+        if (!proyectosValidos.Any()) return;
+
+        foreach (var p in ProyectosAMostrar) if (!idsProyectosVotados.Contains(p.proyectoId)) puntosPorProyecto[p.proyectoId] = 0;
+
+        int puntosADistribuir = votacionSeleccionada.puntosMaximos - puntosYaGastados;
+        if (puntosADistribuir <= 0) return;
+
+        int puntosBase = puntosADistribuir / proyectosValidos.Count;
+        int resto = puntosADistribuir % proyectosValidos.Count;
+
+        foreach (var p in proyectosValidos)
+        {
+            puntosPorProyecto[p.proyectoId] = puntosBase;
+        }
+
+        for (int i = 0; i < resto; i++)
+        {
+            puntosPorProyecto[proyectosValidos[i].proyectoId]++;
+        }
+    }
+
+    private void ReiniciarPuntos()
+    {
+        foreach (var key in puntosPorProyecto.Keys.ToList())
+        {
+            puntosPorProyecto[key] = 0;
+        }
+        comentariosPorProyecto.Clear();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await IServicio.ObtenerUsuarioLogeado();
+            if (usuarioLogeado == null)
+            {
+                Nav.NavigateTo("/");
+                return;
+            }
+            var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+            tieneNotificaciones = notifs.Any(n => !n.leida);
+
+            categoriaActual = await IServicio.ObtenerCategoriaPorIdAsync(categoriaId);
+            listaVotaciones = await IServicio.ObtenerVotacionesPorCategoriaAsync(categoriaId);
+            todosLosProyectos = await IServicio.ObtenerProyectosVerificadosPorEventoAsync(eventoId);
+            inscripcion = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(usuarioLogeado.usuarioId, eventoId);
+
+            var evento = await IServicio.ObtenerEventoPorIdAsync(eventoId);
+            if (evento != null && evento.fechaHoraFin < DateTime.UtcNow)
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Warning,
+                    Summary = "Evento finalizado",
+                    Detail = "El evento ha finalizado. Las votaciones ya no están disponibles.",
+                    Duration = 7000
+                });
+                Nav.NavigateTo($"/evento/{eventoId}");
+                return;
+            }
+            try
+            {
+                if (listaVotaciones != null)
+                {
+                    foreach (var v in listaVotaciones)
+                    {
+                        var disp = await IServicio.ObtenerVotosDisponiblesAsync(eventoId, usuarioLogeado.usuarioId, v);
+                        votosDisponiblesPorVotacion[v.votacionId] = disp;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al dar de alta la inscripción: {ex.Message}");
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // El usuario navegó a otra página rápido. Abortamos para no renderizar.
+            return;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar datos: {ex.Message}");
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error al cargar datos",
+                Detail = "Ocurrió un error al cargar la información de la votación.",
+                Duration = 7000
+            });
+            Nav.NavigateTo($"/evento/{eventoId}");
+        }
+        finally
+        {
+            cargando = false;
+        }
+
+        sujetoVotacion.Suscribir(this);
+    }
+
+    private async Task<bool> SeleccionarVotacion(VotacionDTO votacion)
+    {
+        comentario = "";
+        comentariosPorProyecto.Clear();
+        mostrarProyectosVotados = false;
+        if (votacion.fechaHoraFin < DateTime.UtcNow)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Votación finalizada",
+                Detail = "No puedes votar en esta votación porque ya ha finalizado.",
+                Duration = 5000
+            });
+            return false;
+        }
+        else if (votacion.fechaHoraInicio > DateTime.UtcNow)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Votación próxima",
+                Detail = "No puedes votar en esta votación porque aún no ha comenzado.",
+                Duration = 5000
+            });
+            return false;
+        }
+        else if (votacion.pausada)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Votación pausada",
+                Detail = "No puedes votar en esta votación porque se encuentra pausada.",
+                Duration = 5000
+            });
+            return false;
+        }
+        votacionSeleccionada = votacion;
+        votacionSeleccionadaId = votacion.votacionId;
+        proyectosFiltrados = null;
+
+        try
+        {
+            var votosDisp = await IServicio.ObtenerVotosDisponiblesAsync(eventoId, usuarioLogeado.usuarioId, votacion);
+            votosRestantes = votosDisp;
+
+            await CargarVotosUsuario();
+
+            proyectosFiltrados = todosLosProyectos
+                .Where(p => p.Categorias.Any(c => c.categoriaId == categoriaId))
+                .ToList();
+
+            InicializarPuntosPorProyecto();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error de concurrencia: " + ex.Message);
+        }
+
+        return true;
+    }
+
+    private async Task OnVotacionCardClick(VotacionDTO votacion)
+    {
+        bool permitido = inscripcion != null &&
+                         (votacion.tipoJurado == 0 || inscripcion.rol == RolDTO.Jurado);
+        if (permitido)
+        {
+            bool seleccionExitosa = await SeleccionarVotacion(votacion);
+            if (seleccionExitosa)
+            {
+                StateHasChanged();
+                await Task.Delay(100);
+                await ScrollA(seccionProyectosRef);
+            }
+        }
+        else
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error al acceder a la votación",
+                Detail = "No posee el rol necesario para votar en esta votación",
+                Duration = 6000
+            });
+        }
+    }
+
+    private async Task SeleccionarProyecto(ProyectoDTO proyecto)
+    {
+        if (votosRestantes <= 0)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Sin votos disponibles",
+                Detail = "Ya ha agotado todos sus votos en esta votación.",
+                Duration = 3500
+            });
+            return;
+        }
+
+        if (idsProyectosVotados.Contains(proyecto.proyectoId)) return;
+
+        if (votacionSeleccionada != null && usuarioLogeado != null && !votacionSeleccionada.autovoto && proyecto.usuarioId == usuarioLogeado.usuarioId)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Autovoto desactivado",
+                Detail = "No puedes votar por tu propio proyecto en esta votación.",
+                Duration = 3500
+            });
+            return;
+        }
+
+        proyectoSeleccionado = proyecto;
+
+        if (votacionSeleccionada.modoVotacion == 2)
+        {
+            var dimensionesDominio = await IServicio.ObtenerDimensionesPorPlantillaDeBaremosAsync(votacionSeleccionada.plantillaBaremosAsignada);
+            baremosVotoActual = dimensionesDominio.Select(d => new DimensionValorDTO
+            {
+                nombre = d.nombre,
+                peso = d.peso,
+                valor = d.valor,
+                comentarioDimensionValor = d.comentarioDimensionValor
+            }).ToList();
+        }
+
+        await ScrollA(panelVotoRef);
+    }
+
+    private async Task ManejarClickVotar()
+    {
+        if (votacionSeleccionada == null || votacionSeleccionada.pausada) return;
+        if (votosRestantes <= 0) return;
+
+        if (votacionSeleccionada.modoVotacion != 1 && votacionSeleccionada.comentariosObligatorios && string.IsNullOrWhiteSpace(comentario))
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Comentario obligatorio",
+                Detail = "Debe dejar un comentario adjunto a su voto",
+                Duration = 5000
+            });
+            return;
+        }
+
+        if (votacionSeleccionada.modoVotacion == 2 && votacionSeleccionada.comentariosObligatorios && baremosVotoActual.Any(b => string.IsNullOrWhiteSpace(b.comentarioDimensionValor)))
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Comentarios faltantes",
+                Detail = "Todas las dimensiones deben tener un comentario.",
+                Duration = 5000
+            });
+            return;
+        }
+
+        if (votacionSeleccionada.modoVotacion == 1)
+        {
+            foreach (var kvp in puntosPorProyecto)
+            {
+                if (kvp.Value > 0 && votacionSeleccionada.comentariosObligatorios && (!comentariosPorProyecto.ContainsKey(kvp.Key) || string.IsNullOrWhiteSpace(comentariosPorProyecto[kvp.Key])))
+                {
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Warning,
+                        Summary = "Comentarios faltantes",
+                        Detail = "Todos los proyectos que reciben puntos deben tener un comentario.",
+                        Duration = 5000
+                    });
+                    return;
+                }
+            }
+        }
+
+        mostrarResumenVoto = true;
+    }
+
+    private async Task EmitirVotoConfirmado()
+    {
+        if (votacionSeleccionada == null || votacionSeleccionada.pausada || votosRestantes <= 0) return;
+
+        mostrarResumenVoto = false;
+
+        if (votacionSeleccionada.modoVotacion == 1)
+        {
+            foreach (var kvp in puntosPorProyecto)
+            {
+                if (kvp.Value > 0)
+                {
+                    var p = ProyectosAMostrar.FirstOrDefault(x => x.proyectoId == kvp.Key);
+                    if (p != null)
+                    {
+                        await IServicio.EmitirVotoAsync(new SolicitudVotoDTO(
+                            p,
+                            kvp.Value,
+                            inscripcion,
+                            usuarioLogeado,
+                            votacionSeleccionada,
+                            votacionSeleccionada.votosAnonimos,
+                            comentariosPorProyecto.ContainsKey(kvp.Key) ? comentariosPorProyecto[kvp.Key] : ""));
+                        idsProyectosVotados.Add(p.proyectoId);
+                    }
+                }
+            }
+
+            votosRestantes = await IServicio.ObtenerVotosDisponiblesAsync(eventoId, usuarioLogeado.usuarioId, votacionSeleccionada);
+            await CargarVotosUsuario();
+
+            if (votacionSeleccionada != null)
+            {
+                votosDisponiblesPorVotacion[votacionSeleccionada.votacionId] = votosRestantes;
+            }
+
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Success,
+                Summary = "Votos emitidos",
+                Detail = "Tus puntos se han distribuido correctamente.",
+                Duration = 4000
+            });
+
+            puntosPorProyecto.Clear();
+            comentariosPorProyecto.Clear();
+            await ScrollA(seccionProyectosRef);
+        }
+        else
+        {
+            await IServicio.EmitirVotoAsync(new SolicitudVotoDTO(
+                proyectoSeleccionado,
+                1,
+                inscripcion,
+                usuarioLogeado,
+                votacionSeleccionada,
+                votacionSeleccionada.votosAnonimos,
+                comentario,
+                baremosVotoActual
+            ));
+
+            idsProyectosVotados.Add(proyectoSeleccionado.proyectoId);
+            votosRestantes = await IServicio.ObtenerVotosDisponiblesAsync(eventoId, usuarioLogeado.usuarioId, votacionSeleccionada);
+            if (votacionSeleccionada != null)
+            {
+                votosDisponiblesPorVotacion[votacionSeleccionada.votacionId] = votosRestantes;
+            }
+
+            proyectoSeleccionado = null;
+            comentario = "";
+            comentariosPorProyecto.Clear();
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Success,
+                Summary = "¡Voto emitido con éxito!",
+                Detail = "Su voto ha sido registrado correctamente.",
+                Duration = 4000
+            });
+
+            await ScrollA(seccionProyectosRef);
+        }
+    }
+
+    private void CerrarResumenVoto()
+    {
+        mostrarResumenVoto = false;
+    }
+
+    private string ModoVotacionTexto(VotacionDTO votacion)
+    {
+        return votacion.modoVotacion switch
+        {
+            0 => "Voto Simple",
+            1 => "Voto por puntuación",
+            2 => "Voto baremado",
+            _ => "Voto"
+        };
+    }
+
+    private async Task CargarVotosUsuario()
+    {
+        var votos = await IServicio.ObtenerVotosPorEventoAsync(eventoId);
+
+        var votosEstaVotacion = votos
+            .Where(v => v.votante.usuarioId == usuarioLogeado.usuarioId &&
+                        v.votacion.votacionId == votacionSeleccionadaId)
+            .ToList();
+
+        idsProyectosVotados = votosEstaVotacion
+            .Select(v => v.proyecto.proyectoId)
+            .ToList();
+
+        puntosYaGastados = votosEstaVotacion.Sum(v => v.puntuacion);
+    }
+
+    private double CalcularProgresoTiempo(DateTime inicio, DateTime fin)
+    {
+        var ahora = DateTime.UtcNow;
+        if (ahora <= inicio) return 0;
+        if (ahora >= fin) return 100;
+
+        double totalTicks = (fin - inicio).Ticks;
+        double transcurridoTicks = (ahora - inicio).Ticks;
+
+        return Math.Round((transcurridoTicks / totalTicks) * 100, 2);
+    }
+
+    private string GetGradientColor(double progreso)
+    {
+        // Gradientes de azul cada 20%
+        if (progreso < 20) return "linear-gradient(90deg, #e0f2fe 0%, #bae6fd 100%)";
+        if (progreso < 40) return "linear-gradient(90deg, #bae6fd 0%, #7dd3fc 100%)";
+        if (progreso < 60) return "linear-gradient(90deg, #7dd3fc 0%, #38bdf8 100%)";
+        if (progreso < 80) return "linear-gradient(90deg, #38bdf8 0%, #0ea5e9 100%)";
+        return "linear-gradient(90deg, #0ea5e9 0%, #0284c7 100%)";
+    }
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await DialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions()
+            {
+                OkButtonText = "Cerrar Sesión",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "400px"
+            }
+        );
+
+        if (resultado is true)
+        {
+            await IServicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var u = await IServicio.ObtenerUsuarioLogeado();
+            if (u != null)
+            {
+                var origen = Uri.EscapeDataString(Nav.Uri);
+                Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?returnUrl={origen}");
+            }
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+
+    private async Task AbrirModalProyecto(ProyectoDTO proyecto)
+    {
+        proyectoModal = proyecto;
+        archivosModal = null; // muestra "Cargando..." mientras llega
+        StateHasChanged();
+        archivosModal = await IServicio.ObtenerArchivosPorProyectoAsync(proyecto.proyectoId) ?? new();
+        StateHasChanged();
+    }
+
+    private void CerrarModalProyecto()
+    {
+        proyectoModal = null;
+        archivosModal = null;
+    }
+
+    private string ObtenerIconoArchivo(string nombre)
+    {
+        var ext = System.IO.Path.GetExtension(nombre).ToLowerInvariant();
+        return ext switch
+        {
+            ".pdf" => "picture_as_pdf",
+            ".pptx" or ".ppt" => "slideshow",
+            ".docx" or ".doc" => "article",
+            ".xlsx" or ".xls" => "table_chart",
+            ".zip" or ".rar" => "folder_zip",
+            ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" => "image",
+            _ => "insert_drive_file"
+        };
+    }
+
+    private string FormatearTamano(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes / (1024.0 * 1024):F1} MB";
+    }
+
+    private async Task DescargarArchivoModal(ArchivoProyectoDTO archivo)
+    {
+        try
+        {
+            var url = await IServicio.ObtenerUrlArchivoAsync(
+                archivo.nombreUnicoArchivo, "archivos-proyectos", eventoId);
+            if (string.IsNullOrEmpty(url)) return;
+
+            await JS.InvokeVoidAsync("eval", $@"
+            fetch('{url}')
+                .then(res => res.blob())
+                .then(blob => {{
+                    const reader = new FileReader();
+                    reader.onloadend = () => {{
+                        const link = document.createElement('a');
+                        link.href = reader.result;
+                        link.download = '{archivo.nombreArchivo}';
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    }};
+                    reader.readAsDataURL(blob);
+                }});
+        ");
+        }
+        catch
+        {
+            NotificationService.Notify(NotificationSeverity.Error,
+                "Error al descargar", "No se pudo descargar el archivo.");
+        }
+    }
+
+    private bool _disposed = false;
+
+    async Task IObservadorVotacion.ActualizarAsync(int votacionId, string tipoEvento, string nombreVotacion)
+    {
+        if (_disposed) return;
+        await InvokeAsync(async () =>
+        {
+            if (_disposed) return;
+            listaVotaciones = await IServicio.ObtenerVotacionesPorCategoriaAsync(categoriaId);
+            StateHasChanged();
+        });
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        sujetoVotacion.Desuscribir(this);
+    }
+}

@@ -1,0 +1,468 @@
+@page "/crear-evento"
+@inject NavigationManager Nav
+@inject IServicio IServicio
+@inject DialogService _dialogService
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Presentación.Servicio
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.AspNetCore.Components.Web
+
+<style>
+    input[type="password"]::-ms-reveal {
+        display: none;
+    }
+
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
+
+    .votify-dialog .rz-dialog-footer .rz-button {
+        border-radius: 12px !important;
+        padding: 0.5rem 1.5rem !important;
+        font-weight: 600 !important;
+    }
+
+    .votify-dialog .rz-button.rz-primary {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)) !important;
+        border: none !important;
+    }
+
+    .votify-dialog .rz-button.rz-light {
+        background-color: white !important;
+        color: var(--primary-blue) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+
+    .password-wrapper {
+        position: relative;
+        width: 100%;
+    }
+
+    .password-toggle-icon {
+        position: absolute;
+        right: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        font-size: 1.4rem;
+        color: #64748b;
+        user-select: none;
+        z-index: 10;
+    }
+
+    .password-wrapper .rz-textbox {
+        padding-right: 3.5rem !important;
+    }
+</style>
+
+<div class="app-zoom-layout">
+    <div class="top-nav-bar">
+        <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+            <div class="votify-logo-circle logo-small">
+                <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+            </div>
+            <span>Votify</span>
+        </div>
+        <div class="top-nav-separator"></div>
+        <div class="top-nav-context">
+            <h1 class="top-nav-title">Crear Evento</h1>
+            <p class="top-nav-description">Complete la información del nuevo evento.</p>
+        </div>
+        <div class="top-nav-actions">
+            <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+                <Template>
+                    <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                        @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                        {
+                            <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                        }
+                        else
+                        {
+                            <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                        }
+                        @if (tieneNotificaciones)
+                        {
+                            <div class="notification-dot"></div>
+                        }
+                    </div>
+                </Template>
+                <ChildContent>
+                    <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                    <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+                </ChildContent>
+            </RadzenProfileMenu>
+            <RadzenButton Text="Volver" Icon="arrow_back" class="btn-action-light" Click="@(() => Nav.NavigateTo($"/inicio"))" />
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="content-wrapper">
+
+            @if (!string.IsNullOrEmpty(mensajeExito))
+            {
+                <div class="alert alert-success">
+                    @mensajeExito
+                </div>
+            }
+
+            <RadzenCard class="card-custom rz-p-6 fade-in">
+                <EditForm Model="eventoDTO" OnSubmit="CrearEventoAsync" @ref="formulario">
+                    <DataAnnotationsValidator />
+
+                    <p class="text-muted small mb-2">(*) Campos obligatorios.</p>
+
+                    <div class="alert alert-info d-flex align-items-center gap-3 mb-4" style="background-color: #eff6ff; color: #1e3a8a; border: 1px solid #bfdbfe; border-radius: 12px; padding: 1rem;">
+                        <RadzenIcon Icon="info" Style="font-size: 24px; color: #3b82f6;" />
+                        <div>
+                            <strong>Aviso Importante:</strong> Al crear este evento, se generará por defecto una categoría llamada <strong>"General"</strong> en la que todos los proyectos serán inscritos automáticamente. Esta categoría no podrá ser eliminada ni cambiar su nombre.
+                        </div>
+                    </div>
+
+                    <div class="row mt-4 justify-content-center">
+                        <div class="col-12 col-lg-10">
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <!-- Nombre -->
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold">Nombre del evento *</label>
+                                        <RadzenTextBox Style="width:100%"
+                                                       Placeholder="Ingrese el nombre"
+                                                       @bind-Value="eventoDTO.nombre" />
+                                        <ValidationMessage For="@(() => eventoDTO.nombre)" />
+                                    </div>
+
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold">Tipo de evento</label>
+                                        <RadzenDropDown Data="@tiposEvento"
+                                                        @bind-Value="OpcionSeleccionada"
+                                                        Style="width:100%" />
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <!-- Descripción -->
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold">Descripción del evento *</label>
+                                        <RadzenTextArea Style="width:100%"
+                                                        Placeholder="Ingrese una descripción"
+                                                        @bind-Value="eventoDTO.descripcion"
+                                                        Rows="5" />
+                                        <ValidationMessage For="@(() => eventoDTO.descripcion)" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Fechas -->
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    <label class="form-label fw-bold">Inicio *</label>
+                                    <RadzenDatePicker Style="width:100%"
+                                                      ShowTime="true"
+                                                      DateFormat="dd/MM/yyyy HH:mm"
+                                                      @bind-Value="fechaHoraInicio"
+                                                      Change="@(v => { if (v.HasValue) eventoDTO.fechaHoraInicio = v.Value; })" />
+                                    @if (!string.IsNullOrEmpty(mensajeErrorFechaInicio))
+                                    {
+                                        <div class="validation-message">@mensajeErrorFechaInicio</div>
+                                    }
+                                </div>
+
+                                <div class="col-md-6 mt-3 mt-md-0">
+                                    <label class="form-label fw-bold">Fin *</label>
+                                    <RadzenDatePicker Style="width:100%"
+                                                      ShowTime="true"
+                                                      DateFormat="dd/MM/yyyy HH:mm"
+                                                      @bind-Value="fechaHoraFin"
+                                                      Change="@(v => { if (v.HasValue) eventoDTO.fechaHoraFin = v.Value; })" />
+                                    @if (!string.IsNullOrEmpty(mensajeErrorFechaFin))
+                                    {
+                                        <div class="validation-message">@mensajeErrorFechaFin</div>
+                                    }
+                                </div>
+                            </div>
+                            <div class="row mb-4">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-bold">Máximo Participantes *</label>
+                                    <RadzenNumeric TValue="int" @bind-Value="eventoDTO.maxParticipantes" Style="width:100%" Min="3" />
+                                    <ValidationMessage For="@(() => eventoDTO.maxParticipantes)" />
+                                </div>
+
+                                <div class="col-md-4 mt-3 mt-md-0">
+                                    <label class="form-label fw-bold d-block">Notificaciones</label>
+                                    <div class="d-flex align-items-center gap-2 mt-2">
+                                        <RadzenSwitch @bind-Value="eventoDTO.notificaciones" />
+                                        <span class="text-muted small">@(eventoDTO.notificaciones ? "Activadas" : "Desactivadas")</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <h5 class="mt-5 mb-4 fw-bold" style="color: var(--primary-blue)">Seguridad y Acceso</h5>
+
+                            <!-- Contraseñas de roles -->
+                            <div class="row mb-4">
+                                <div class="col-md-6">
+                                    <RadzenLabel Text="Contraseña Admin *" class="field-label" Component="Password" />
+
+                                    <div class="password-wrapper">
+                                        <RadzenTextBox id="contraAdmin"
+                                                       @bind-Value="@eventoDTO.contraAdmin"
+                                                       Name="contraAdmin"
+                                                       Placeholder="••••••••"
+                                                       Type="@(mostrarContraAdmin ? "text" : "password")"
+                                                       Style="width: 100%; height: 4.5rem; font-size: 1.1rem; padding: 0 3.5rem 0 1rem; border-radius: 14px;" />
+
+                                        <RadzenIcon Icon="@(mostrarContraAdmin ? "visibility" : "visibility_off")"
+                                                    class="password-toggle-icon"
+                                                    @onclick="AlternarVisibilidadAdmin" />
+                                        <ValidationMessage For="@(() => eventoDTO.contraAdmin)" />
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6 mt-3 mt-md-0">
+                                    <RadzenLabel Text="Contraseña Jurado *" class="field-label" Component="Password" />
+
+                                    <div class="password-wrapper">
+                                        <RadzenTextBox id="contraJurado"
+                                                       @bind-Value="@eventoDTO.contraJurado"
+                                                       Name="contraJurado"
+                                                       Placeholder="••••••••"
+                                                       @onkeyup="HandleKeyUp"
+                                                       Type="@(mostrarContraJurado ? "text" : "password")"
+                                                       Style="width: 100%; height: 4.5rem; font-size: 1.1rem; padding: 0 3.5rem 0 1rem; border-radius: 14px;" />
+
+                                        <RadzenIcon Icon="@(mostrarContraJurado ? "visibility" : "visibility_off")"
+                                                    class="password-toggle-icon"
+                                                    @onclick="AlternarVisibilidadJurado" />
+                                        <ValidationMessage For="@(() => eventoDTO.contraJurado)" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 4. CAMPOS ESPECÍFICOS -->
+                            @switch (eventoDTO)
+                            {
+                                case EventoPredDTO eventoPred:
+                                    <!-- Como es el predeterminado, de momento no tiene nada exclusivo -->
+                                    break;
+
+                                    // EJEMPLO PARA EL FUTURO
+                                    /*
+                                    case ProyectoIaDTO eventoIA:
+                                    <div class="mb-4">
+                                    <label class="form-label fw-bold">Repositorio IA</label>
+                                    <RadzenTextBox Style="width:100%" @bind-Value="eventoIA.UrlRepositorio" />
+                                    </div>
+                                    break;
+                                    */
+                            }
+
+                            <!-- Botón -->
+                            <div class="mt-4">
+                                <RadzenButton Text="Crear evento"
+                                              class="btn-action-teal"
+                                              Style="width:200px"
+                                              Type="ButtonType.Submit"
+                                              IsBusy="@isSubmitting"
+                                              BusyText="Creando..."
+                                              Disabled="@isSubmitting" />
+                            </div>
+
+                        </div>
+                    </div>
+                </EditForm>
+            </RadzenCard>
+        </div>
+    </div>
+</div>
+
+@code {
+    private EditForm formulario;
+
+    private bool isSubmitting = false;
+    private EventoDTO eventoDTO = new EventoPredDTO();
+    private string mensajeExito;
+    private bool mostrarContraAdmin = false;
+    private bool mostrarContraJurado = false;
+    private UsuarioDTO usuarioLogeado;
+    private string mensajeErrorFechaInicio;
+    private string mensajeErrorFechaFin;
+    private DateTime? fechaHoraInicio = null;
+    private DateTime? fechaHoraFin = null;
+    private bool tieneNotificaciones = false;
+
+    private Servicio.Servicio.TipoEvento _opcionSeleccionada = Servicio.Servicio.TipoEvento.Predeterminado;
+
+    public Servicio.Servicio.TipoEvento OpcionSeleccionada
+    {
+        get => _opcionSeleccionada;
+        set
+        {
+            if (_opcionSeleccionada != value)
+            {
+                _opcionSeleccionada = value;
+
+                // C. Re-instanciación al elegir otro del desplegable
+                eventoDTO = _opcionSeleccionada switch
+                {
+                    Servicio.Servicio.TipoEvento.Predeterminado => new EventoPredDTO(),
+                    // Servicio.TipoEvento.IA => new ProyectoIaDTO(), <-- Ejemplo de uso para mas tarde
+                    _ => new EventoPredDTO()
+                };
+            }
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await IServicio.ObtenerUsuarioLogeado();
+            if (usuarioLogeado != null)
+            {
+                var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al obtener usuario logeado: {ex.Message}");
+        }
+    }
+
+    private async Task CrearEventoAsync(EditContext editContext)
+    {
+        if (isSubmitting) return;
+
+        bool modeloValido = editContext.Validate();
+
+        mensajeErrorFechaInicio = null;
+        mensajeErrorFechaFin = null;
+
+        if (fechaHoraInicio == null && fechaHoraFin == null)
+        {
+            mensajeErrorFechaInicio = "La fecha de inicio es obligatoria.";
+            mensajeErrorFechaFin = "La fecha de fin es obligatoria.";
+            StateHasChanged();
+            return;
+        }
+
+        if (fechaHoraInicio == null)
+        {
+            mensajeErrorFechaInicio = "La fecha de inicio es obligatoria.";
+            StateHasChanged();
+            return;
+        }
+        if (fechaHoraFin == null)
+        {
+            mensajeErrorFechaFin = "La fecha de fin es obligatoria.";
+            StateHasChanged();
+            return;
+        }
+        if (fechaHoraFin <= fechaHoraInicio)
+        {
+            mensajeErrorFechaFin = "La fecha de fin debe ser posterior a la de inicio.";
+            StateHasChanged();
+            return;
+        }
+        if (fechaHoraInicio <= DateTime.Now)
+        {
+            mensajeErrorFechaInicio = "La fecha de inicio debe ser futura.";
+            StateHasChanged();
+            return;
+        }
+
+        if (!modeloValido) return;
+
+        eventoDTO.fechaHoraInicio = fechaHoraInicio.Value;
+        eventoDTO.fechaHoraFin = fechaHoraFin.Value;
+
+        isSubmitting = true;
+        StateHasChanged();
+
+        try
+        {
+            int id = await IServicio.CrearEventoAsync(eventoDTO, (int)_opcionSeleccionada);
+            UsuarioDTO usuario = await IServicio.ObtenerUsuarioLogeado();
+            await IServicio.CrearInscripcionAsync(new InscripcionDTO
+            {
+                evento = eventoDTO,
+                usuario = usuario,
+                eventoId = id,
+                usuarioId = usuario.usuarioId,
+                rol = RolDTO.Administrador
+            });
+
+            mensajeExito = $"Evento creado correctamente (ID: {id})";
+
+            Nav.NavigateTo($"/evento/{id}?nuevo=evento");
+        }
+        finally
+        {
+            isSubmitting = false;
+            StateHasChanged();
+        }
+    }
+
+    private IEnumerable<Servicio.Servicio.TipoEvento> tiposEvento = Enum.GetValues<Servicio.Servicio.TipoEvento>();
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await _dialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions()
+            {
+                OkButtonText = "Cerrar Sesión",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "400px"
+            }
+        );
+
+        if (resultado is true)
+        {
+            await IServicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var u = await IServicio.ObtenerUsuarioLogeado();
+            if (u != null)
+            {
+                var origen = Uri.EscapeDataString(Nav.Uri);
+                Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?returnUrl={origen}");
+            }
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+
+    private void AlternarVisibilidadAdmin()
+    {
+        mostrarContraAdmin = !mostrarContraAdmin;
+    }
+
+    private void AlternarVisibilidadJurado()
+    {
+        mostrarContraJurado = !mostrarContraJurado;
+    }
+
+    private async void HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            formulario?.EditContext?.Validate();
+            await CrearEventoAsync(formulario.EditContext);
+        }
+    }
+}

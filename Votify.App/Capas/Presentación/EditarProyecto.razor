@@ -1,0 +1,159 @@
+@page "/evento/{eventoId:int}/{UsuarioId:int}/editar-proyecto/{proyectoId:int}"
+@inject Votify.Capas.Presentación.Servicio.IServicio Servicio
+@inject NavigationManager Nav
+@inject DialogService DialogService
+@using Votify.Capas.Presentación.DTO
+@using Radzen
+@using Radzen.Blazor
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title">Añade tu proyecto</h1>
+        <p class="top-nav-description">Complete la información para registrar su proyecto en el evento.</p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+            <Template>
+                <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                    @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                    {
+                        <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                    }
+                    @if (tieneNotificaciones)
+                    {
+                        <div class="notification-dot"></div>
+                    }
+                </div>
+            </Template>
+            <ChildContent>
+                <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+            </ChildContent>
+        </RadzenProfileMenu>
+        <RadzenButton Text="Volver" Icon="arrow_back" class="btn-action-light" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}"))" />
+    </div>
+</div>
+
+<div class="container mt-4">
+    <RadzenCard class="rz-my-12 rz-mx-auto" Style="max-width: 800px;">
+        <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" AlignItems="AlignItems.Center" class="rz-mb-6">
+            <RadzenText TextStyle="TextStyle.H4">Editar Proyecto</RadzenText>
+            <RadzenButton Icon="arrow_back" Text="Volver" ButtonStyle="ButtonStyle.Light" Click="@(() => Nav.NavigateTo($"/{UsuarioId}"))" />
+        </RadzenStack>
+
+        @if (proyecto == null)
+        {
+            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="height: 8px; border-radius: 4px;" />
+        }
+        else
+        {
+            <RadzenTemplateForm TItem="ProyectoDTO" Data="@proyecto" Submit="@OnSubmit">
+                <RadzenStack Gap="1.5rem">
+                    <RadzenFormField Text="Título del Proyecto" Variant="Variant.Flat">
+                        <RadzenTextBox @bind-Value="@proyecto.Titulo" Name="Titulo" Style="width: 100%;" />
+                        <RadzenRequiredValidator Component="Titulo" Text="El título es obligatorio" />
+                    </RadzenFormField>
+
+                    <RadzenFormField Text="Descripción" Variant="Variant.Flat">
+                        <RadzenTextArea @bind-Value="@proyecto.Descripcion" Name="Descripcion" Rows="5" Style="width: 100%;" />
+                    </RadzenFormField>
+
+                    <RadzenButton ButtonType="ButtonType.Submit" Text="Guardar Cambios" Icon="save" ButtonStyle="ButtonStyle.Primary" class="rz-mt-4" />
+                </RadzenStack>
+            </RadzenTemplateForm>
+        }
+    </RadzenCard>
+</div>
+
+@code {
+    [Parameter]
+    public int eventoId { get; set; }
+
+    [Parameter]
+    public int proyectoId { get; set; }
+    [Parameter]
+    public int UsuarioId { get; set; }
+
+    private UsuarioDTO usuarioLogeado;
+
+    private ProyectoDTO proyecto;
+    private bool tieneNotificaciones = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try {
+            usuarioLogeado = await Servicio.ObtenerUsuarioLogeado();
+            if (usuarioLogeado != null)
+            {
+                var notifs = await Servicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+            }
+            proyecto = await Servicio.ObtenerProyectoPorIdAsync(proyectoId);
+        }
+        catch (ObjectDisposedException)
+        {
+            // El usuario navegó a otra página rápido. Abortamos para no renderizar.
+            return;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar el proyecto: {ex.Message}");
+            Nav.NavigateTo($"/evento/{eventoId}");
+        }
+    }
+
+    async Task OnSubmit()
+    {
+        await Servicio.ActualizarProyectoAsync(proyecto);
+        Nav.NavigateTo($"/evento/{eventoId}/1");
+    }
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await DialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions()
+            {
+                OkButtonText = "Cerrar Sesión",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "400px"
+            }
+        );
+
+        if (resultado is true)
+        {
+            await Servicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var u = await Servicio.ObtenerUsuarioLogeado();
+            if (u != null)
+            {
+                var origen = Uri.EscapeDataString(Nav.Uri);
+                Nav.NavigateTo($"/perfil/{u.usuarioId}?returnUrl={origen}");
+            }
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+}

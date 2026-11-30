@@ -1,0 +1,464 @@
+﻿@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Presentación.Servicio
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.JSInterop
+@inject IServicio IServicio
+@inject DialogService DialogService
+@inject NotificationService NotificationService
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<style>
+    .drag-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+    }
+
+    .drag-item {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 0.85rem 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.85rem;
+        cursor: grab;
+        user-select: none;
+        transition: box-shadow 0.15s, border-color 0.15s;
+    }
+
+        .drag-item:hover {
+            border-color: #c4b5fd;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+
+        .drag-item.drag-over {
+            border: 2px dashed var(--primary-blue);
+            background: #eff6ff;
+        }
+
+    .drag-handle {
+        color: #cbd5e1;
+        font-size: 1.2rem;
+        cursor: grab;
+        flex-shrink: 0;
+    }
+
+    .position-badge {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 0.85rem;
+        color: white;
+        flex-shrink: 0;
+    }
+
+    .pos-1 {
+        background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    }
+
+    .pos-2 {
+        background: linear-gradient(135deg, #94a3b8, #64748b);
+    }
+
+    .pos-3 {
+        background: linear-gradient(135deg, #cd7f32, #a0522d);
+    }
+
+    .pos-other {
+        background: linear-gradient(135deg, var(--primary-blue), var(--primary-violet));
+    }
+
+    .proyecto-thumb {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        object-fit: cover;
+        flex-shrink: 0;
+    }
+
+    .proyecto-thumb-placeholder {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background: #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .pts-badge {
+        margin-left: auto;
+        background: #f1f5f9;
+        border-radius: 8px;
+        padding: 0.3rem 0.65rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: #475569;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+    .btn-ver {
+        background: none;
+        border: none;
+        color: var(--primary-blue);
+        font-size: 0.78rem;
+        font-weight: 600;
+        padding: 0;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+    }
+
+        .btn-ver:hover {
+            text-decoration: underline;
+        }
+
+    .info-banner {
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        padding: 0.75rem 1rem;
+        font-size: 0.85rem;
+        color: #1d4ed8;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .activo-banner {
+        background: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        border-radius: 10px;
+        padding: 0.65rem 1rem;
+        font-size: 0.83rem;
+        color: #166534;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+    }
+
+    .footer-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-top: 1.25rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid #e2e8f0;
+    }
+</style>
+
+@if (cargando)
+{
+    <div class="text-center p-5">
+        <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate"
+                           class="progress-azul" Style="height: 8px; border-radius: 4px; width: 180px; margin: 0 auto;" />
+        <p class="mt-3 text-muted" style="font-size:0.9rem;">Cargando proyectos...</p>
+    </div>
+}
+else
+{
+
+    <div class="mb-3">
+        <label class="field-label mb-1" style="font-size:0.85rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Categoría</label>
+        <RadzenDropDown TValue="int?" Data="@Categorias" ValueProperty="categoriaId" TextProperty="nombre"
+                        Placeholder="Selecciona una categoría..."
+                        Value="@categoriaSeleccionadaId"
+                        Change="@OnCategoriaChange"
+                        Style="width: 100%; border-radius: 10px;" />
+    </div>
+
+    @if (votacionesFiltradas != null && votacionesFiltradas.Any())
+    {
+        <div class="mb-4">
+            <label class="field-label mb-1" style="font-size:0.85rem; color:#64748b; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;">Votación finalizada</label>
+            <RadzenDropDown TValue="int?" Data="@votacionesFiltradas" ValueProperty="votacionId" TextProperty="nombre"
+                            Placeholder="Selecciona una votación..."
+                            Value="@votacionSeleccionadaId"
+                            Change="@OnVotacionChange"
+                            Style="width: 100%; border-radius: 10px;" />
+        </div>
+    }
+    else if (categoriaSeleccionadaId.HasValue)
+    {
+        <div class="mb-4" style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:0.85rem 1rem; font-size:0.88rem; color:#94a3b8;">
+            No hay votaciones finalizadas en esta categoría.
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(errorMsg))
+    {
+        <div class="alert alert-danger" style="border-radius:10px;">@errorMsg</div>
+    }
+
+    @if (itemsRanking != null && itemsRanking.Any())
+    {
+        <div class="info-banner">
+            <RadzenIcon Icon="info" Style="font-size: 1rem; flex-shrink: 0; margin-top: 1px;" />
+            <span>Arrastra los proyectos para reordenarlos.</span>
+        </div>
+
+        <div class="drag-list" id="drag-container-@_instanceId" style="max-height: 260px; overflow-y: auto; padding-right: 4px;">
+            @for (int i = 0; i < itemsRanking.Count; i++)
+            {
+                var item = itemsRanking[i];
+                var pos = i + 1;
+                var posClass = pos == 1 ? "pos-1" : pos == 2 ? "pos-2" : pos == 3 ? "pos-3" : "pos-other";
+
+                <div class="drag-item" data-drag-index="@i" draggable="true">
+                    <span class="drag-handle">⠿</span>
+                    <div class="@($"position-badge {posClass}")">@pos</div>
+
+                    @if (!string.IsNullOrEmpty(item.urlPortada))
+                    {
+                        <img src="@item.urlPortada" class="proyecto-thumb" alt="@item.Titulo" />
+                    }
+                    else
+                    {
+                        <div class="proyecto-thumb-placeholder">
+                            <RadzenIcon Icon="image" Style="font-size: 16px; color: #cbd5e1;" />
+                        </div>
+                    }
+
+                    <div style="flex:1; min-width:0;">
+                        <div style="font-weight:700; color:#1e293b; font-size:0.9rem;
+                                                white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                            @item.Titulo
+                        </div>
+                        @if (item.Usuario != null)
+                        {
+                            <div style="font-size:0.75rem; color:#64748b;">@item.Usuario.nombre</div>
+                        }
+                    </div>
+
+                    <div class="pts-badge">
+                        <RadzenIcon Icon="how_to_vote" Style="font-size:12px; vertical-align:middle; margin-right:2px;" />
+                        @GetPuntuacion(item.proyectoId).ToString("0.##") pts
+                    </div>
+                </div>
+            }
+        </div>
+
+        @if (rankingManualActivo)
+        {
+            <div class="activo-banner">
+                <RadzenIcon Icon="check_circle" Style="font-size: 1rem;" />
+                Hay un ranking manual activo para esta votación.
+            </div>
+        }
+
+        <div class="footer-actions">
+            <div class="d-flex gap-2 flex-wrap">
+                @if (rankingManualActivo)
+                {
+                    <RadzenButton Text="Eliminar ranking manual" Icon="delete"
+                                  ButtonStyle="ButtonStyle.Danger" Variant="Variant.Outlined"
+                                  Click="@EliminarRankingManual"
+                                  Style="border-radius: 10px; font-size: 0.88rem;" />
+                }
+                <RadzenButton Text="Restablecer orden original" Icon="restart_alt"
+                              ButtonStyle="ButtonStyle.Light"
+                              Click="@RestablecerOrden"
+                              Style="border-radius: 10px; font-size: 0.88rem;" />
+            </div>
+            <RadzenButton Text="Guardar ranking final" Icon="save"
+                          class="btn-action-violet"
+                          Click="@Guardar"
+                          Style="border-radius: 10px;" />
+        </div>
+    }
+    else if (votacionSeleccionadaId.HasValue)
+    {
+        <div class="text-center p-4 text-muted"
+             style="background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1; font-size:0.9rem;">
+            No hay proyectos en esta votación.
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int EventoId { get; set; }
+    [Parameter] public List<CategoriaDTO> Categorias { get; set; }
+
+    private readonly string _instanceId = Guid.NewGuid().ToString("N")[..8];
+    private DotNetObjectReference<RankingManualDialog> _dotNetRef;
+
+    private bool cargando = false;
+    private string errorMsg = "";
+
+    private int? categoriaSeleccionadaId;
+    private int? votacionSeleccionadaId;
+    private List<VotacionDTO> votacionesFiltradas = new();
+
+    private List<ProyectoDTO> itemsRanking;
+    private List<ProyectoDTO> ordenOriginal;
+    private Dictionary<int, double> puntuaciones = new();
+    private bool rankingManualActivo = false;
+
+    protected override void OnInitialized()
+    {
+        _dotNetRef = DotNetObjectReference.Create(this);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (itemsRanking != null && itemsRanking.Any())
+        {
+            await JS.InvokeVoidAsync("initDragDrop", _dotNetRef, $"drag-container-{_instanceId}");
+        }
+    }
+
+    [JSInvokable]
+    public void MoverItem(int desde, int hasta)
+    {
+        if (desde < 0 || hasta < 0 || desde >= itemsRanking.Count || hasta >= itemsRanking.Count) return;
+        var item = itemsRanking[desde];
+        itemsRanking.RemoveAt(desde);
+        itemsRanking.Insert(hasta, item);
+        StateHasChanged();
+    }
+
+    private async Task OnCategoriaChange(object value)
+    {
+        categoriaSeleccionadaId = (int?)value;
+        votacionSeleccionadaId = null;
+        itemsRanking = null;
+        votacionesFiltradas = new();
+        if (!categoriaSeleccionadaId.HasValue) return;
+
+        var todas = await IServicio.ObtenerVotacionesPorCategoriaAsync(categoriaSeleccionadaId.Value);
+        votacionesFiltradas = todas?.Where(v => v.fechaHoraFin < DateTime.UtcNow).ToList() ?? new();
+    }
+
+    private async Task OnVotacionChange(object value)
+    {
+        votacionSeleccionadaId = (int?)value;
+        if (!votacionSeleccionadaId.HasValue) return;
+
+        cargando = true;
+        errorMsg = "";
+        StateHasChanged();
+
+        try
+        {
+            // Ranking actual (puede ser manual si ya existe)
+            var tuplas = await IServicio.ObtenerRankingPorVotacionAsync(votacionSeleccionadaId.Value);
+            itemsRanking = tuplas.Select(t => t.Proyecto).ToList();
+
+            // Puntuaciones reales siempre desde los votos
+            var votacion = await IServicio.ObtenerVotacionPorIdAsync(votacionSeleccionadaId.Value);
+            var votos = await IServicio.ObtenerVotosPorEventoAsync(EventoId);
+            var proyectos = await IServicio.ObtenerProyectosPorCategoriaAsync(votacion.categoria.categoriaId);
+
+            puntuaciones = proyectos.ToDictionary(
+                p => p.proyectoId,
+                p =>
+                {
+                    var vp = votos.Where(v => v.votacion?.votacionId == votacionSeleccionadaId.Value
+                                           && v.proyecto?.proyectoId == p.proyectoId).ToList();
+                    return votacion.modoVotacion == 2 && vp.Any()
+                        ? vp.Average(v => v.puntuacionFinal)
+                        : vp.Sum(v => v.puntuacionFinal);
+                });
+
+            // Orden original siempre por puntuación
+            ordenOriginal = proyectos.OrderByDescending(p => puntuaciones.GetValueOrDefault(p.proyectoId)).ToList();
+
+            rankingManualActivo = await IServicio.ExisteRankingManualAsync(votacionSeleccionadaId.Value);
+        }
+        catch (Exception ex)
+        {
+            errorMsg = $"Error al cargar: {ex.Message}";
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private double GetPuntuacion(int proyectoId) => puntuaciones.GetValueOrDefault(proyectoId, 0.0);
+
+    private void RestablecerOrden()
+    {
+        if (ordenOriginal != null)
+            itemsRanking = new List<ProyectoDTO>(ordenOriginal);
+    }
+
+    private async Task Guardar()
+    {
+        if (!votacionSeleccionadaId.HasValue || itemsRanking == null) return;
+        try
+        {
+            var posiciones = itemsRanking.Select((p, i) => (p.proyectoId, i + 1)).ToList();
+            await IServicio.GuardarRankingManualAsync(votacionSeleccionadaId.Value, posiciones);
+            rankingManualActivo = true;
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Success,
+                Summary = "Ranking guardado",
+                Detail = "El ranking final ha sido establecido.",
+                Duration = 4000
+            });
+            DialogService.Close();
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error al guardar",
+                Detail = ex.Message,
+                Duration = 5000
+            });
+        }
+    }
+
+    private async Task EliminarRankingManual()
+    {
+        if (!votacionSeleccionadaId.HasValue) return;
+        var ok = await DialogService.Confirm(
+            "¿Eliminar el ranking manual? El ranking volverá a calcularse autómáticamente.",
+            "Confirmar eliminación",
+            new ConfirmOptions { OkButtonText = "Eliminar", CancelButtonText = "Cancelar", CssClass = "votify-dialog" });
+        if (ok != true) return;
+        try
+        {
+            await IServicio.EliminarRankingManualAsync(votacionSeleccionadaId.Value);
+            rankingManualActivo = false;
+            RestablecerOrden();
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Info,
+                Summary = "Ranking manual eliminado",
+                Duration = 4000
+            });
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error",
+                Detail = ex.Message,
+                Duration = 5000
+            });
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _dotNetRef?.Dispose();
+    }
+}

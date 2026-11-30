@@ -1,0 +1,503 @@
+@page "/signin"
+@inject Votify.Capas.Presentación.Servicio.IServicio Servicio
+@inject NavigationManager Nav
+@inject NotificationService NotificationService
+@using Radzen
+@using Radzen.Blazor
+@using Votify.Capas.Presentación.DTO
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Forms
+
+<style>
+    input[type="password"]::-ms-reveal {
+        display: none;
+    }
+
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
+
+    .password-wrapper {
+        position: relative;
+        width: 100%;
+    }
+
+    .password-toggle-icon {
+        position: absolute;
+        right: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        font-size: 1.4rem;
+        color: #64748b;
+        user-select: none;
+        z-index: 10;
+    }
+
+    .password-wrapper .rz-textbox {
+        padding-right: 3.5rem !important;
+    }
+
+    .rz-textbox:focus, .rz-password:focus {
+        border-color: var(--primary-blue) !important;
+        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1) !important;
+    }
+
+    .main-container {
+        padding: 2rem !important;
+    }
+
+    .signin-avatar-container {
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        border: 3.5px solid #e2e8f0;
+        background-color: #f8fafc;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .signin-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .signin-avatar-placeholder {
+        width: 100%;
+        height: 100%;
+        background-color: #f1f5f9;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .signin-avatar-loader {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(255, 255, 255, 0.7);
+        z-index: 5;
+    }
+
+    .btn-signin-upload {
+        background-color: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #475569;
+        font-weight: 600;
+        padding: 0.55rem 1.3rem;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        font-size: 0.85rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+    }
+
+        .btn-signin-upload:hover {
+            background-color: #f8fafc;
+            border-color: #94a3b8;
+            color: #1e293b;
+            transform: translateY(-1px);
+        }
+
+    .btn-signin-delete {
+        background-color: #ffffff;
+        border: 1px solid #fecaca;
+        color: #dc2626;
+        padding: 0.55rem;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+        .btn-signin-delete:hover {
+            background-color: #fef2f2;
+            border-color: #fca5a5;
+            transform: translateY(-1px);
+        }
+
+    .votify-logo-circle.avatar-perfil {
+        padding: 0 !important;
+    }
+
+</style>
+
+@if (mostrarAnimacion)
+{
+    <div class="welcome-overlay">
+        <!-- Blobs decorativos -->
+        <div class="welcome-blob welcome-blob-1"></div>
+        <div class="welcome-blob welcome-blob-2"></div>
+        <div class="welcome-blob welcome-blob-3"></div>
+
+        <!-- Ranking lateral (Simulado) -->
+        <div class="welcome-ranking">
+            <div class="welcome-ranking-title">
+                <RadzenIcon Icon="leaderboard" Style="font-size: 14px;" />
+                Ranking Global
+            </div>
+            <div class="welcome-ranking-row">
+                <div class="welcome-rank-badge rank-gold">1</div>
+                <div class="welcome-rank-info">
+                    <div class="welcome-rank-name">Eco-Smart Home</div>
+                    <div class="welcome-rank-bar-wrap"><div class="welcome-rank-bar" style="width: 95%;"></div></div>
+                </div>
+            </div>
+            <div class="welcome-ranking-row">
+                <div class="welcome-rank-badge rank-silver">2</div>
+                <div class="welcome-rank-info">
+                    <div class="welcome-rank-name">AI Assistant</div>
+                    <div class="welcome-rank-bar-wrap"><div class="welcome-rank-bar" style="width: 80%;"></div></div>
+                </div>
+            </div>
+            <div class="welcome-ranking-row">
+                <div class="welcome-rank-badge rank-bronze">3</div>
+                <div class="welcome-rank-info">
+                    <div class="welcome-rank-name">Health Tracker</div>
+                    <div class="welcome-rank-bar-wrap"><div class="welcome-rank-bar" style="width: 65%;"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Centro: Logo y Texto -->
+        <div class="welcome-center">
+            <div class="votify-logo-circle avatar-perfil">
+                @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                {
+                    <img src="@usuarioLogeado.urlImagenPerfil"
+                         alt="Foto de perfil"
+                         style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;" />
+                }
+                else
+                {
+                    <div class="votify-logo-circle">
+                        <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+                    </div>
+                }
+            </div>
+
+            <h1 class="welcome-title">¡Bienvenido a Votify, @usuario.nombre!</h1>
+            <p class="welcome-subtitle">Cargando eventos disponibles...</p>
+        </div>
+
+        <!-- Tarjetas flotantes (Derecha) -->
+        <div class="welcome-cards-area">
+            <div class="welcome-project-card">
+                <div class="welcome-project-icon icon-blue">
+                    <RadzenIcon Icon="rocket_launch" />
+                </div>
+                <div class="welcome-project-info">
+                    <div class="welcome-project-name">Innova App</div>
+                    <div class="welcome-project-votes">128 votos</div>
+                    <div class="welcome-project-vote-bar" style="width: 70%;"></div>
+                </div>
+            </div>
+            <div class="welcome-project-card">
+                <div class="welcome-project-icon icon-teal">
+                    <RadzenIcon Icon="lightbulb" />
+                </div>
+                <div class="welcome-project-info">
+                    <div class="welcome-project-name">Green Energy</div>
+                    <div class="welcome-project-votes">94 votos</div>
+                    <div class="welcome-project-vote-bar" style="width: 50%;"></div>
+                </div>
+            </div>
+            <div class="welcome-project-card">
+                <div class="welcome-project-icon icon-violet">
+                    <RadzenIcon Icon="auto_awesome" />
+                </div>
+                <div class="welcome-project-info">
+                    <div class="welcome-project-name">Cyber Sec</div>
+                    <div class="welcome-project-votes">76 votos</div>
+                    <div class="welcome-project-vote-bar" style="width: 40%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loader -->
+        <div class="welcome-loader">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </div>
+}
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo logo-disabled">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title">Registro de Usuario</h1>
+        <p class="top-nav-description">Crea una cuenta para empezar a gestionar tus proyectos y votaciones.</p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenButton Text="Volver" Icon="arrow_back" class="btn-action-light" Click="@(() => { Nav.NavigateTo("/"); })" />
+    </div>
+</div>
+
+<div class="main-container d-flex justify-content-center" style="min-height: calc(100vh - 90px); padding: 2rem 1rem !important; overflow-y: auto;">
+    <RadzenCard class="card-custom fade-in" Style="max-width: 420px; width: 100%; padding: 0; overflow: hidden; margin: auto;">
+
+        <div class="card-header-gradient rz-p-3 text-center" style="border-bottom: 1px solid #edf2f7;">
+            <div class="header-icon-gradient mx-auto mb-1" style="width: 38px; height: 38px; display: flex; justify-content: center; align-items: center;">
+                <RadzenIcon Icon="person_add" Style="font-size: 20px; margin: 0;" />
+            </div>
+            <RadzenText TextStyle="TextStyle.H6" class="section-title mb-0" Style="font-weight: 800;">Crear Cuenta</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2" class="text-muted" Style="margin: 0; font-size: 0.8rem;">Completa tus datos para unirte a Votify</RadzenText>
+        </div>
+
+        <div class="rz-p-4">
+            <div class="d-flex flex-column align-items-center mb-2">
+                <div class="signin-avatar-container mb-2" style="width: 65px; height: 65px; border-width: 2px;">
+                    @if (!string.IsNullOrEmpty(usuario.urlImagenPerfil))
+                    {
+                        <img src="@usuario.urlImagenPerfil" class="signin-avatar-img" alt="Vista previa del avatar" />
+                        @if (isUploadingImage)
+                        {
+                            <div class="signin-avatar-loader d-flex align-items-center justify-content-center">
+                                <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="height: 4px; width: 60%; border-radius: 2px;" />
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="signin-avatar-placeholder d-flex align-items-center justify-content-center">
+                            @if (isUploadingImage)
+                            {
+                                <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="height: 4px; width: 60%; border-radius: 2px;" />
+                            }
+                            else
+                            {
+                                <RadzenIcon Icon="account_circle" Style="font-size: 3.5rem; color: #cbd5e1; margin: 0;" />
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="d-flex gap-2">
+                    <InputFile OnChange="OnInputFileChange" style="display:none;" id="signin-profile-upload" accept="image/*" />
+                    <label for="signin-profile-upload" class="btn-signin-upload mb-0" style="padding: 0.2rem 0.6rem; font-size: 0.75rem;">
+                        <RadzenIcon Icon="file_upload" Style="font-size: 0.85rem; color: #475569;" /> @(string.IsNullOrEmpty(usuario.urlImagenPerfil) ? "Subir imagen" : "Cambiar")
+                    </label>
+                    @if (!string.IsNullOrEmpty(usuario.urlImagenPerfil))
+                    {
+                        <button type="button" class="btn-signin-delete" style="padding: 0.2rem 0.5rem;" @onclick="EliminarImagenTemporal">
+                            <RadzenIcon Icon="delete" Style="font-size: 0.85rem; color: #dc2626;" />
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="rz-mb-2">
+                <RadzenLabel Text="Nombre Completo" class="field-label" Component="Nombre" Style="font-size: 0.7rem; margin-bottom: 2px;" />
+                <RadzenTextBox id="Nombre" @bind-Value="@usuario.nombre" Style="width: 100%; height: 2.2rem; font-size: 0.85rem; padding: 0 0.8rem; border-radius: 8px;" Placeholder="Juan Pérez" Name="Nombre" @onkeyup="HandleKeyUp" />
+            </div>
+
+            <div class="rz-mb-2">
+                <RadzenLabel Text="Correo Electrónico" class="field-label" Component="Email" Style="font-size: 0.7rem; margin-bottom: 2px;" />
+                <RadzenTextBox id="Email" @bind-Value="@usuario.email" Style="width: 100%; height: 2.2rem; font-size: 0.85rem; padding: 0 0.8rem; border-radius: 8px;" Placeholder="nombre@ejemplo.com" Name="Email" @onkeyup="HandleKeyUp" />
+            </div>
+
+            <div class="rz-mb-3">
+                <RadzenLabel Text="Contraseña" class="field-label" Component="Password" Style="font-size: 0.7rem; margin-bottom: 2px;" />
+
+                <div class="password-wrapper mb-1">
+                    <RadzenTextBox id="Password" Value="@usuario.contrasenya" @oninput="@((args) => usuario.contrasenya = args.Value.ToString())" Name="Password" Placeholder="••••••••" @onkeyup="HandleKeyUp" Type="@(mostrarContrasenya ? "text" : "password")" Style="width: 100%; height: 2.2rem; font-size: 0.85rem; padding: 0 2.5rem 0 0.8rem; border-radius: 8px;" />
+                    <RadzenIcon Icon="@(mostrarContrasenya ? "visibility" : "visibility_off")" class="password-toggle-icon" Style="font-size: 1rem; right: 12px;" @onclick="AlternarVisibilidad" />
+                </div>
+
+                <div style="line-height: 1.1; margin-left: 2px;">
+                    <div style="font-size: 0.65rem; color: @(usuario.contrasenya?.Length >= 8 ? "#16a34a" : "#94a3b8");">
+                        <RadzenIcon Icon="@(usuario.contrasenya?.Length >= 8 ? "check_circle" : "radio_button_unchecked")" Style="font-size: 0.7rem; vertical-align: middle; margin-right: 2px;" /> Mínimo 8 caracteres
+                    </div>
+                    <div style="font-size: 0.65rem; color: @(usuario.contrasenya?.Any(char.IsLetter) == true ? "#16a34a" : "#94a3b8"); margin-top: 1px;">
+                        <RadzenIcon Icon="@(usuario.contrasenya?.Any(char.IsLetter) == true ? "check_circle" : "radio_button_unchecked")" Style="font-size: 0.7rem; vertical-align: middle; margin-right: 2px;" /> Al menos una letra
+                    </div>
+                    <div style="font-size: 0.65rem; color: @(usuario.contrasenya?.Any(char.IsDigit) == true ? "#16a34a" : "#94a3b8"); margin-top: 1px;">
+                        <RadzenIcon Icon="@(usuario.contrasenya?.Any(char.IsDigit) == true ? "check_circle" : "radio_button_unchecked")" Style="font-size: 0.7rem; vertical-align: middle; margin-right: 2px;" /> Al menos un número
+                    </div>
+                </div>
+            </div>
+
+            <RadzenButton Text="Registrarse" class="btn-primary-gradient w-100" Click="@HandleSignin" IsLoading="@isLoading" Disabled="@(!ContrasenyaValida)" Style="border-radius: 8px; font-weight: bold; font-size: 0.9rem; height: 2.4rem; padding: 0;" />
+        </div>
+
+        <div class="rz-p-3 text-center" style="background-color: #f8fafc; border-top: 1px solid #e2e8f0;">
+            <RadzenText TextStyle="TextStyle.Body2" class="text-muted" Style="margin: 0; font-size: 0.8rem;">
+                ¿Ya tienes una cuenta? <RadzenLink Path="/" Text="Inicia sesión" Style="color: var(--primary-blue); font-weight: 800;" />
+            </RadzenText>
+        </div>
+    </RadzenCard>
+</div>
+
+@code {
+    private UsuarioDTO usuario = new UsuarioDTO();
+    private bool mostrarAnimacion = false;
+    private bool mostrarContrasenya = false;
+    private bool isUploadingImage = false;
+    private bool isLoading = false;
+    private UsuarioDTO usuarioLogeado;
+    private bool ContrasenyaValida =>
+    usuario.contrasenya?.Length >= 8 &&
+        usuario.contrasenya.Any(char.IsDigit) &&
+        usuario.contrasenya.Any(char.IsLetter);
+
+    private async Task OnInputFileChange(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file == null) return;
+        if (file.Size > 5 * 1024 * 1024)
+        {
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Archivo demasiado grande", Detail = "La imagen no debe superar los 5MB." });
+            return;
+        }
+        try
+        {
+            isUploadingImage = true;
+            StateHasChanged();
+            using var stream = file.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+
+            var (url, nombreUnico) = await Servicio.SubirImagenPerfilTemporalAsync(stream, file.Name);
+            usuario.urlImagenPerfil = url;
+            usuario.nombreUnicoImagenPerfil = nombreUnico;
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Éxito", Detail = "Imagen de perfil subida correctamente." });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al subir imagen temporal: {ex.Message}");
+            NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Error", Detail = "No se pudo subir la imagen de perfil." });
+        }
+        finally
+        {
+            isUploadingImage = false;
+            StateHasChanged();
+        }
+    }
+
+    private void EliminarImagenTemporal()
+    {
+        usuario.urlImagenPerfil = null;
+        usuario.nombreUnicoImagenPerfil = null;
+    }
+
+    private async Task HandleSignin()
+    {
+        if (usuario.contrasenya.Length < 8)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Contraseña demasiado corta",
+                Detail = "La contraseña debe tener al menos 8 caracteres.",
+                Duration = 4000
+            });
+            return;
+        }
+        if (string.IsNullOrEmpty(usuario.nombre) || string.IsNullOrEmpty(usuario.email) || string.IsNullOrEmpty(usuario.contrasenya))
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Campos incompletos",
+                Detail = "Por favor, completa todos los campos para continuar.",
+                Duration = 4000
+            });
+            return;
+        }
+
+        var emailRegex = new System.Text.RegularExpressions.Regex(@"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*\.[a-zA-Z]{2,}$");
+        if (!emailRegex.IsMatch(usuario.email))
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Formato de correo no válido",
+                Detail = "Introduce un correo con formato válido (nombre@ejemplo.com).",
+                Duration = 4000
+            });
+            return;
+        }
+
+        isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Servicio.SigninAsync(usuario);
+            if (result > 0)
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Success,
+                    Summary = "Registro exitoso",
+                    Detail = "Tu cuenta ha sido creada correctamente.",
+                    Duration = 4000
+                });
+                // Esperamos un momento para que el usuario vea el mensaje antes de redirigir
+                await Task.Delay(1000);
+                await Servicio.LoginAsync(usuario.email, usuario.contrasenya);
+
+                usuarioLogeado = await Servicio.ObtenerUsuarioLogeado();
+                mostrarAnimacion = true;
+                StateHasChanged();
+                await Task.Delay(2500); // Animación del podio
+
+                Nav.NavigateTo("/inicio");
+            }
+            else
+            {
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Error,
+                    Summary = "Error de registro",
+                    Detail = "No se pudo crear la cuenta. Por favor, inténtalo de nuevo.",
+                    Duration = 4000
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error del sistema",
+                Detail = "Ocurrió un error inesperado al intentar registrarte.",
+                Duration = 4000
+            });
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void AlternarVisibilidad()
+    {
+        mostrarContrasenya = !mostrarContrasenya;
+    }
+
+    private void HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            HandleSignin();
+        }
+    }
+}

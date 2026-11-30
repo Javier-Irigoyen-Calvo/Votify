@@ -1,0 +1,118 @@
+﻿@using Radzen
+@using Radzen.Blazor
+@inject DialogService DialogService
+
+<style>
+    .guide-content p {
+        color: #475569;
+        line-height: 1.6;
+        font-size: 0.95rem;
+    }
+
+    .guide-content h4 {
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #f1f5f9;
+        color: var(--primary-violet, #4c1d95);
+        font-weight: 800;
+    }
+
+    .guide-content h6 {
+        color: #1e293b;
+        font-weight: 800;
+        margin-top: 2rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 1.1rem;
+    }
+
+    .guide-content ul {
+        color: #475569;
+        padding-left: 1.5rem;
+    }
+
+    .guide-content li {
+        margin-bottom: 0.75rem;
+        line-height: 1.5;
+        font-size: 0.95rem;
+    }
+
+    .guide-alert {
+        background: #f0fdfa;
+        border-left: 4px solid #0d9488;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .guide-alert-danger {
+        background: #fef2f2;
+        border-left: 4px solid #ef4444;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .step-badge {
+        background: linear-gradient(135deg, var(--primary-violet, #4c1d95), var(--primary-blue, #2563eb));
+        color: white;
+        min-width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+        font-weight: bold;
+    }
+</style>
+
+<div class="guide-content px-2 pb-4">
+    <h4>Guía de Gestión de Usuarios y Auditoría</h4>
+    <p>Desde este panel tienes el control total sobre quién participa en tu evento y cómo se están comportando. La pantalla se divide en dos pestañas principales para facilitar tu trabajo.</p>
+
+    <h6><span class="step-badge">1</span> Pestaña: Usuarios Registrados</h6>
+    <p>Aquí verás a todas las personas que ya forman parte de tu evento (autores de proyectos, jurados, otros administradores y espectadores). Tienes varias herramientas a tu disposición:</p>
+    <ul>
+        <li><strong>Filtros rápidos:</strong> Utiliza la barra de búsqueda y el filtro desplegable para encontrar rápidamente a usuarios por su correo, nombre o rol actual.</li>
+        <li><strong>Expulsar del evento:</strong> El botón de la papelera roja te permite eliminar la inscripción de un usuario. Esto es útil para limpiar participantes que se han registrado por error o que incumplen las normas.</li>
+    </ul>
+
+    <h6><span class="step-badge">2</span> Modo Auditoría (Control de Calidad)</h6>
+    <p>Junto a cada usuario registrado verás un botón llamado <strong>"Auditoría"</strong>. Al pulsarlo, entrarás en una vista detallada de la actividad de esa persona dentro del evento.</p>
+    <ul>
+        <li><strong>Transparencia total:</strong> Podrás ver todos los votos que ha emitido, a qué proyectos, qué puntuación o baremos ha otorgado y los comentarios que ha dejado.</li>
+        <li><strong>Detección de fraude:</strong> Si detectas que un usuario ha realizado votos malintencionados (trolleo, insultos en los comentarios o puntuaciones injustificadas), puedes usar el botón de eliminar junto a ese voto específico para <strong>anularlo al instante</strong> sin necesidad de expulsar al usuario del evento.</li>
+    </ul>
+
+    <h6><span class="step-badge">3</span> Pestaña: Invitar al Evento</h6>
+    <p>Esta pestaña te muestra a todos los usuarios del sistema que <strong>aún no tienen un rol activo</strong> en tu evento. Desde aquí puedes formar tu equipo de organización y evaluación:</p>
+    <ul>
+        <li><strong>Nombrar Jurado:</strong> Pulsa el botón "Jurado" para invitarles a evaluar proyectos. Recibirán una notificación y podrán acceder a las votaciones restringidas a jurados expertos.</li>
+        <li><strong>Nombrar Administrador:</strong> Pulsa el botón "Administrador" para darles permisos de co-organización.</li>
+    </ul>
+
+    <div class="guide-alert">
+        <RadzenIcon Icon="lightbulb" Style="color: #0d9488; font-size: 28px;" />
+        <div>
+            <strong>Consejo sobre los estados</strong><br />
+            Cuando invites a un usuario, verás que el botón cambia a un indicador verde de "Invitación Enviada". No te preocupes si no responden de inmediato; la plataforma ya les ha habilitado los permisos correspondientes.
+        </div>
+    </div>
+
+    <div class="guide-alert-danger">
+        <RadzenIcon Icon="security" Style="color: #ef4444; font-size: 28px;" />
+        <div>
+            <strong>Peligro: Control de Administradores</strong><br />
+            Convertir a alguien en administrador es una acción altamente sensible. Una vez promovido, el usuario tendrá los mismos privilegios que tú (incluyendo borrar el evento o modificar votaciones). Úsalo solo con personas de extrema confianza de tu equipo organizador.
+        </div>
+    </div>
+</div>

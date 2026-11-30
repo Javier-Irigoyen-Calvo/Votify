@@ -1,0 +1,349 @@
+@page "/evento/{eventoId:int}/crear-categoria"
+@inject NavigationManager Nav
+@inject IServicio IServicio
+@inject DialogService _dialogService
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Presentación.Servicio
+@using Radzen
+@using Radzen.Blazor
+<style>
+    .votify-dialog .rz-dialog-footer .rz-button {
+        border-radius: 12px !important;
+        padding: 0.5rem 1.5rem !important;
+        font-weight: 600 !important;
+    }
+
+    .votify-dialog .rz-button.rz-primary {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)) !important;
+        border: none !important;
+    }
+
+    .votify-dialog .rz-button.rz-light {
+        background-color: white !important;
+        color: var(--primary-blue) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+</style>
+<div class="top-nav-bar">
+    <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title">Categorías</h1>
+        <p class="top-nav-description mb-0 mt-2" style="color: #cbd5e1; font-size: 0.85rem; font-weight: 500; opacity: 0.9;">
+            Gestione las categorías del evento.
+            </p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+            <Template>
+                <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                    @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                    {
+                        <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                    }
+                    @if (tieneNotificaciones)
+                    {
+                        <div class="notification-dot"></div>
+                    }
+                </div>
+            </Template>
+            <ChildContent>
+                <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+            </ChildContent>
+        </RadzenProfileMenu>
+        <RadzenButton Text="Volver al evento" Icon="arrow_back" class="btn-action-light" Click="@(() => Nav.NavigateTo($"/admin/evento/{eventoId}"))" />
+    </div>
+</div>
+<div class="event-layout">
+    <div style="width: 280px; flex-shrink: 0;"></div>
+    <aside class="event-sidebar fade-in">
+        <div class="event-sidebar-content">
+            <div>
+                <h4 class="sidebar-title">Panel de Control</h4>
+                <div class="d-flex flex-column gap-3 mt-3">
+                    <RadzenButton Text="Dashboard" Icon="dashboard" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/admin/evento/{eventoId}"))" />
+                    <RadzenButton Text="Votaciones y Premios" Icon="how_to_vote" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/configuracion-votacion"))" />
+                    <RadzenButton Text="Categorías" Icon="category" class="btn-sidebar-nav active" />
+                    <RadzenButton Text="Ver Rankings" Icon="leaderboard" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/ranking"))" />
+                    <RadzenButton Text="Gestión de proyectos" Icon="groups" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/gestion-proyectos"))" />
+                    <RadzenButton Text="Lista de Usuarios" Icon="group" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/usuarios"))" />
+                    <RadzenButton Text="Ajustes de Evento" Icon="settings" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/admin/evento/{eventoId}/ajustes"))" />
+                    @if (evento != null && evento.fechaHoraInicio > DateTime.UtcNow)
+                    {
+                        <div style="margin-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;">
+                            <RadzenButton Text="Eliminar Evento" Icon="delete_sweep" class="btn-sidebar-nav custom-danger-btn" Click="@(() => Nav.NavigateTo($"/admin/evento/{eventoId}?Eliminar=true"))" />
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="mt-auto">
+                <div class="p-3" style="background: rgba(0,0,0,0.1); border-radius: 12px;">
+                    <RadzenIcon Icon="admin_panel_settings" Style="color: var(--primary-cyan); font-size: 24px; margin-bottom: 8px;" />
+                    <p class="mb-0" style="font-size: 0.85rem; color: #cbd5e1; line-height: 1.4;">
+                        Sesión como Organizador Oficial del Evento.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </aside>
+    <div class="main-container flex-grow-1" style="min-width: 0;">
+        <div class="content-wrapper p-4">
+            @if (eventoHaComenzado)
+            {
+                <div class="alert alert-warning d-flex align-items-center mb-4 fade-in" style="border-radius: 12px;">
+                    <RadzenIcon Icon="warning" class="rz-me-3" Style="font-size: 24px;" />
+                    <div>
+                        <h5 class="mb-1 fw-bold">El evento ya ha comenzado</h5>
+                        <p class="mb-0">No se permite la creación ni modificación de categorías una vez iniciado el evento.</p>
+                    </div>
+                </div>
+            }
+            <div class="row fade-in">
+                <div class="col-lg-5 mb-4">
+                    <RadzenCard class="card-custom rz-p-6">
+                        <h4 class="fw-bold mb-4" style="color: var(--primary-violet);">
+                            @(editandoCategoria ? "Editar Categoría" : "Nueva Categoría")
+                        </h4>
+                        @if (eventoHaComenzado)
+                        {
+                            <p class="text-muted">Formulario deshabilitado.</p>
+                        }
+                        else
+                        {
+                            <div @key="@($"form-cat-{categoriaDTO.categoriaId}-{editandoCategoria}")" class="fade-in" style="animation-duration: 0.4s;">
+                                <EditForm Model="categoriaDTO" OnValidSubmit="GuardarCategoriaAsync">
+                                    <DataAnnotationsValidator />
+                                    <p class="text-muted small mb-2">(*) Campos obligatorios.</p>
+                                    <!-- Nombre -->
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold" style="color: #475569;">Nombre de la Categoría *</label>
+                                        <RadzenTextBox Style="width:100%" Placeholder="Ingrese el nombre" @bind-Value="categoriaDTO.nombre" ReadOnly="@(editandoCategoria && categoriaOriginalNombre == "General")" />
+                                        <ValidationMessage For="@(() => categoriaDTO.nombre)" />
+                                    </div>
+                                    <!-- Descripción -->
+                                    <div class="mb-4">
+                                        <label class="form-label fw-bold" style="color: #475569;">Descripción *</label>
+                                        <RadzenTextArea Style="width:100%" Rows="5" Placeholder="Ingrese la descripción" @bind-Value="categoriaDTO.descripcion" />
+                                        <ValidationMessage For="@(() => categoriaDTO.descripcion)" />
+                                    </div>
+                                    <!-- Botón -->
+                                    <div class="mt-4 d-flex gap-3">
+                                        <RadzenButton Text="@(editandoCategoria ? "Guardar Cambios" : "Crear Categoría")"
+                                                      class="btn-action-teal flex-grow-1"
+                                                      Type="ButtonType.Submit"
+                                                      IsBusy="@isSubmitting"
+                                                      BusyText="Guardando..."
+                                                      Disabled="@isSubmitting" />
+                                        @if (editandoCategoria)
+                                        {
+                                            <RadzenButton Text="Cancelar" class="btn-action-light" Click="CancelarEdicion" Disabled="@isSubmitting" />
+                                        }
+                                    </div>
+                                </EditForm>
+                            </div>
+                        }
+                    </RadzenCard>
+                </div>
+                <div class="col-lg-7 mb-4">
+                    <RadzenCard class="card-custom rz-p-6">
+                        <div class="d-flex justify-content-between align-items-center mb-4">
+                            <h4 class="fw-bold" style="color: var(--primary-blue); margin: 0;">Categorías Existentes</h4>
+                        </div>
+                        @if (categoriasExistentes == null)
+                        {
+                            <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="margin-top: 1rem;" />
+                        }
+                        else if (!categoriasExistentes.Any())
+                        {
+                            <p class="text-muted text-center my-4">No hay categorías configuradas aún.</p>
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-column gap-3">
+                                @foreach (var cat in categoriasExistentes)
+                                {
+                                    <div class="p-3" style="border: 1px solid #e2e8f0; border-radius: 12px; background-color: @(categoriaDTO.categoriaId == cat.categoriaId ? "#f0fdfa" : "#fff"); border-left: 4px solid @(categoriaDTO.categoriaId == cat.categoriaId ? "#0d9488" : "#cbd5e1"); transition: all 0.2s;">
+                                        <div class="d-flex justify-content-between align-items-start">
+                                            <div>
+                                                <h6 class="fw-bold mb-1" style="color: #1e293b;">@cat.nombre</h6>
+                                                <p class="text-muted small mb-0" style="line-height: 1.4;">@cat.descripcion</p>
+                                            </div>
+                                            @if (!eventoHaComenzado)
+                                            {
+                                                <div class="d-flex gap-2 ms-3 flex-shrink-0">
+                                                    <RadzenButton Icon="edit" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                                                  Click="@(() => EditarCategoria(cat))" />
+                                                    @if (cat.nombre != "General")
+                                                    {
+                                                        <RadzenButton Icon="delete" ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" class="custom-danger-btn"
+                                                                      Click="@(() => EliminarCategoria(cat.categoriaId))" />
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </RadzenCard>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@code {
+    private bool isSubmitting = false;
+    [Parameter]
+    public int eventoId { get; set; }
+    private CategoriaDTO categoriaDTO = new CategoriaDTO();
+    private List<CategoriaDTO> categoriasExistentes;
+
+    private UsuarioDTO usuarioLogeado;
+    private EventoDTO evento;
+    private bool eventoHaComenzado = false;
+    private bool editandoCategoria = false;
+    private bool tieneNotificaciones = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await IServicio.ObtenerUsuarioLogeado();
+            if (usuarioLogeado != null)
+            {
+                var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+            }
+            evento = await IServicio.ObtenerEventoPorIdAsync(eventoId);
+            eventoHaComenzado = evento.fechaHoraInicio <= DateTime.UtcNow;
+
+            await CargarCategorias();
+        }
+        catch (ObjectDisposedException) { return; }
+        catch (Exception ex)
+        {
+            Nav.NavigateTo("/");
+        }
+    }
+    private async Task CargarCategorias()
+    {
+        categoriasExistentes = await IServicio.ObtenerCategoriasPorEventoAsync(eventoId);
+        StateHasChanged();
+    }
+    private string categoriaOriginalNombre = "";
+
+    private void EditarCategoria(CategoriaDTO cat)
+    {
+        categoriaOriginalNombre = cat.nombre;
+        categoriaDTO = new CategoriaDTO
+        {
+            categoriaId = cat.categoriaId,
+            nombre = cat.nombre,
+            descripcion = cat.descripcion
+        };
+        editandoCategoria = true;
+        StateHasChanged();
+    }
+    private void CancelarEdicion()
+    {
+        categoriaOriginalNombre = "";
+        categoriaDTO = new CategoriaDTO();
+        editandoCategoria = false;
+        StateHasChanged();
+    }
+    private async Task GuardarCategoriaAsync()
+    {
+        if (isSubmitting || eventoHaComenzado) return;
+        isSubmitting = true;
+        StateHasChanged();
+        try
+        {
+            if (editandoCategoria)
+            {
+                await IServicio.ActualizarCategoriaAsync(categoriaDTO);
+                NotificationService.Notify(NotificationSeverity.Success, "Categoría actualizada", "Los cambios se guardaron correctamente.");
+            }
+            else
+            {
+                await IServicio.CrearCategoriaAsync(categoriaDTO, eventoId);
+                NotificationService.Notify(NotificationSeverity.Success, "Categoría creada", "La categoría se ha creado correctamente.");
+            }
+
+            CancelarEdicion();
+            await CargarCategorias();
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Error", "No se pudo guardar la categoría.");
+        }
+        finally
+        {
+            isSubmitting = false;
+            StateHasChanged();
+        }
+    }
+    private async Task EliminarCategoria(int categoriaId)
+    {
+        if (eventoHaComenzado) return;
+
+        var confirmResult = await _dialogService.Confirm("¿Estás seguro de que quieres eliminar esta categoría? Se borrarán también las votaciones asociadas.", "Eliminar Categoría", new ConfirmOptions() { OkButtonText = "Sí", CancelButtonText = "No" });
+        if (confirmResult.HasValue && confirmResult.Value)
+        {
+            try
+            {
+                await IServicio.EliminarCategoriaAsync(categoriaId);
+                NotificationService.Notify(NotificationSeverity.Success, "Categoría eliminada", "La categoría fue eliminada con éxito.");
+                await CargarCategorias();
+                if (editandoCategoria && categoriaDTO.categoriaId == categoriaId)
+                {
+                    CancelarEdicion();
+                }
+            }
+            catch (Exception ex)
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Error", ex.Message);
+            }
+        }
+    }
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await _dialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions() { OkButtonText = "Cerrar Sesión", CancelButtonText = "Cancelar", CssClass = "votify-dialog", Width = "400px" }
+        );
+        if (resultado is true)
+        {
+            await IServicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            if (usuarioLogeado != null)
+            {
+                var origen = Uri.EscapeDataString(Nav.Uri);
+                Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?returnUrl={origen}");
+            }
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+}

@@ -1,0 +1,156 @@
+﻿@using Radzen
+@using Radzen.Blazor
+
+<style>
+    .guide-content p {
+        color: #475569;
+        line-height: 1.6;
+        font-size: 0.95rem;
+    }
+
+    .guide-content h4 {
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #f1f5f9;
+        color: var(--primary-violet);
+        font-weight: 800;
+    }
+
+    .guide-content h6 {
+        color: #1e293b;
+        font-weight: 800;
+        margin-top: 2rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 1.1rem;
+    }
+
+    .guide-content ul {
+        color: #475569;
+        padding-left: 1.5rem;
+    }
+
+    .guide-content li {
+        margin-bottom: 0.75rem;
+        line-height: 1.5;
+    }
+
+    .guide-alert {
+        background: #f0fdfa;
+        border-left: 4px solid #0d9488;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .guide-alert-danger {
+        background: #fef2f2;
+        border-left: 4px solid #ef4444;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .guide-highlight {
+        background: #f1f5f9;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: monospace;
+        color: var(--primary-violet);
+        font-weight: 600;
+    }
+
+    .step-badge {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue));
+        color: white;
+        min-width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+        font-weight: bold;
+    }
+</style>
+
+<div class="guide-content px-2 pb-4">
+    <h4>Guía del Administrador (Organizador)</h4>
+    <p>Tienes el control absoluto de este evento. A continuación se desglosan en detalle las pestañas del menú lateral y las opciones de configuración disponibles para que el evento sea un éxito.</p>
+
+    <h6><span class="step-badge">1</span> Panel de Control (Dashboard)</h6>
+    <p>Esta es tu vista principal. El sistema te mostrará métricas globales resumidas del evento. Aquí te explicamos exactamente qué significa cada métrica del <strong>Resumen del Evento</strong>:</p>
+    <ul>
+        <li><strong>Votos emitidos:</strong> Muestra la suma total de TODOS los votos emitidos en TODAS las votaciones del evento. Cada voto individual cuenta como 1, incluso si un mismo usuario vota en diferentes proyectos o votaciones.</li>
+        <li><strong>Proyectos verificados:</strong> Es la suma de todos los proyectos verificados presentados por los participantes en el evento.</li>
+        <li><strong>Participación media en votaciones:</strong> Representa el porcentaje medio de usuarios que han votado a lo largo de todas las votaciones del evento. Se calcula como la media de los porcentajes de participación de cada votación individual. Si el evento aún no ha comenzado, mostrará "-".
+        </li>
+    </ul>
+
+    <h6><span class="step-badge">2</span> Categorías (La Base)</h6>
+    <p>Votify segmenta los proyectos mediante categorías. Es fundamental entender esto porque <strong>no puedes crear votaciones independientes si no están ligadas a una categoría.</strong></p>
+    <ul>
+        <li>Por defecto, cada evento crea de forma automática una categoría llamada <strong>"General"</strong>. Si tu evento no tiene divisiones complejas, puedes dejar que todos los proyectos participen en esta.</li>
+        <li>Si quieres separar competiciones (ej. "Mejor Diseño", "Mejor Programación"), ve al panel de <em>Categorías</em> y créalas. Los participantes seleccionarán la categoría al registrar su proyecto.</li>
+    </ul>
+
+    <h6><span class="step-badge">3</span> Votaciones y Premios</h6>
+    <p>Esta es la sección más crítica y potente. Aquí gestionarás el flujo competitivo y configurarás cómo se evaluarán los proyectos de cada categoría.</p>
+    <ul>
+        <li><strong>Nombre y Fechas:</strong> Cada votación debe tener un nombre identificativo y un periodo de <em>Inicio</em> y <em>Fin</em>. Durante este lapso, la votación estará "Activa".</li>
+        <li><strong>Categoría Asociada:</strong> Deberás vincular la votación a una categoría. Solo los proyectos de esa categoría podrán recibir votos en esta votación.</li>
+        <li>
+            <strong>Configuración del Jurado:</strong>
+            <ul>
+                <li><em>Jurado Popular:</em> Cualquier usuario verificado en el evento (incluso espectadores) podrá votar. Recomendado para premios del público.</li>
+                <li><em>Jurado Experto:</em> Solo los usuarios con el rol de Jurado (que ingresaron la contraseña de jurado) podrán votar.</li>
+            </ul>
+        </li>
+        <li>
+            <strong>Modos de Votación:</strong> Votify soporta varios modos.
+            <ul>
+                <li><em>Voto Único:</em> El usuario solo puede dar un voto a un proyecto.</li>
+                <li><em>Por Puntos:</em> El usuario puede repartir una cantidad máxima de puntos entre varios proyectos.</li>
+                <li><em>Baremado:</em> Exclusivo para Jurados Expertos. Permite crear dimensiones de evaluación.</li>
+            </ul>
+        </li>
+        <li><strong>Configuración de Baremos y Premios:</strong> Si eliges Voto Baremado, se abrirá un menú para que añadas los criterios (ej. 40% Diseño, 60% Código). También podrás configurar manualmente cuántos puestos del podio reciben premio. Añadir premios mostrará copas en los proyectos ganadores.</li>
+    </ul>
+
+    <div class="guide-alert-danger">
+        <RadzenIcon Icon="warning" Style="color: #ef4444; font-size: 28px;" />
+        <div>
+            <strong>Restricciones Inmutables</strong><br />
+            Una vez comienza una votación, <strong>el Modo de Votación, la Categoría y el Tipo de Jurado no se pueden editar</strong>. Si has cometido un error en la configuración, deberás configurar la votación <strong>antes de su inicio</strong>. Puedes eliminar votaciones individualmente haciendo clic en el botón de la papelera, siempre y cuando la votación <strong>aún no haya comenzado</strong>. Una vez iniciada, una votación no puede ser borrada.
+        </div>
+    </div>
+
+    <h6><span class="step-badge">4</span> Gestión de proyectos (Verificación)</h6>
+    <p>En este apartado verás una lista con todos los proyectos subidos por los Participantes. Para garantizar la seguridad y seriedad, los proyectos nacen con estado <em>"No verificado"</em>.</p>
+    <ul>
+        <li>Deberás examinar el contenido de cada proyecto listado aquí.</li>
+        <li>Si cumple con las normas del evento, haz clic en el botón <strong>"Verificar"</strong>. Automáticamente el proyecto estará disponible en las votaciones y el usuario será notificado.</li>
+    </ul>
+
+    <h6><span class="step-badge">5</span> Gestión de Roles</h6>
+    <p>Un listado completo de todos los usuarios. Desde aquí puedes invitar o asignar el rol de Administrador o Jurado a otros usuarios registrados, o revocar sus permisos.</p>
+
+    <h6><span class="step-badge">6</span> Ajustes de Evento</h6>
+    <p>Aquí puedes modificar Título, Descripción, Contraseñas maestras, o Fechas globales del evento completo.</p>
+
+    <div class="guide-alert-danger">
+        <RadzenIcon Icon="delete_forever" Style="color: #ef4444; font-size: 28px;" />
+        <div>
+            <strong>Peligro: Eliminar Evento</strong><br />
+            Desde los Ajustes de Evento, un administrador puede <strong>Eliminar el Evento</strong> por completo. Esta es una acción irreversible que borrará en cascada todas las votaciones, categorías, proyectos, premios e inscripciones relacionadas. Para proteger la integridad del sistema, la eliminación del evento <strong>solo está permitida ANTES de que la fecha de inicio del evento se haya alcanzado</strong>.
+        </div>
+    </div>
+</div>

@@ -1,0 +1,433 @@
+@page "/evento/{eventoId:int}/crear-proyecto"
+@inject IServicio IServicio
+@inject NavigationManager Nav
+@inject NotificationService NotificationService
+@inject DialogService DialogService
+@inject Votify.Capas.Lógica_de_negocio.Observer.ISujetoEvento sujetoEvento
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Supabase.Interfaces
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Presentación.Servicio
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.AspNetCore.Components.Web
+
+<style>
+    .votify-dialog .rz-dialog-footer .rz-button {
+        border-radius: 12px !important;
+        padding: 0.5rem 1.5rem !important;
+        font-weight: 600 !important;
+    }
+
+    .votify-dialog .rz-button.rz-primary {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)) !important;
+        border: none !important;
+    }
+
+    .votify-dialog .rz-button.rz-light {
+        background-color: white !important;
+        color: var(--primary-blue) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+</style>
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title">Añade tu proyecto</h1>
+        <p class="top-nav-description">Complete la información para registrar su proyecto en el evento.</p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+            <Template>
+                <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                    @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                    {
+                        <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                    }
+                    @if (tieneNotificaciones)
+                    {
+                        <div class="notification-dot"></div>
+                    }
+                </div>
+            </Template>
+            <ChildContent>
+                <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+            </ChildContent>
+        </RadzenProfileMenu>
+        <RadzenButton Text="Volver" Icon="arrow_back" class="btn-action-light" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}"))" />
+    </div>
+</div>
+
+<div class="main-container">
+    <div class="content-wrapper">
+
+        @if (!string.IsNullOrEmpty(mensajeExito))
+        {
+            <div class="alert alert-success">@mensajeExito</div>
+        }
+
+        <RadzenCard class="card-custom rz-p-6 fade-in">
+            <EditForm Model="@proyectoDTO" OnValidSubmit="CrearProyectoAsync">
+                <DataAnnotationsValidator />
+
+                <p class="text-muted small mb-2">(*) Campos obligatorios.</p>
+
+                <div class="row g-4 mt-1">
+
+                    <!-- ===== COLUMNA IZQUIERDA: Datos del proyecto ===== -->
+                    <div class="col-md-8 d-flex flex-column gap-4">
+
+                        <!-- Título -->
+                        <div>
+                            <label class="form-label fw-bold">Título del Proyecto *</label>
+                            <InputText class="form-control"
+                                       placeholder="Dale un nombre a tu proyecto"
+                                       @bind-Value="proyectoDTO.Titulo" />
+                            <ValidationMessage For="@(() => proyectoDTO.Titulo)" class="text-danger small" />
+                        </div>
+
+                        <!-- Categorías -->
+                        <div>
+                            <label class="form-label fw-bold">Categorías *</label>
+                            <RadzenDropDown TValue="IEnumerable<int>"
+                                            Multiple="true"
+                                            Placeholder="Seleccione una o varias categorías"
+                                            Data="@listaCategorias"
+                                            TextProperty="Nombre"
+                                            ValueProperty="categoriaId"
+                                            Value="@idsSeleccionados"
+                                            ValueChanged="@OnCategoriasChanged"
+                                            Style="width:100%"
+                                            Chips="true"
+                                            ItemRender="OnItemRender" />
+
+                            <small class="text-muted">
+                                <RadzenIcon Icon="info" Style="font-size:14px; vertical-align:middle;" />
+                                La categoría <strong>General</strong> es obligatoria y no puede eliminarse.
+                            </small>
+
+                            <ValidationMessage For="@(() => proyectoDTO.Categorias)" class="text-danger small" />
+                            @if (mostrarErrorCategoria)
+                            {
+                                <div class="text-danger small">Debes seleccionar al menos una categoría.</div>
+                            }
+                        </div>
+
+                        <!-- Descripción -->
+                        <div>
+                            <label class="form-label fw-bold">Descripción *</label>
+                            <RadzenTextArea Style="width:100%"
+                                            Rows="5"
+                                            Placeholder="Describe tu proyecto: qué hace, qué problema resuelve, tecnologías utilizadas..."
+                                            @bind-Value="proyectoDTO.Descripcion" />
+                            <ValidationMessage For="@(() => proyectoDTO.Descripcion)" class="text-danger small" />
+                        </div>
+
+                        <!-- Botones de acción -->
+                        <div class="d-flex gap-2 mt-auto">
+                            <RadzenButton Text="Crear proyecto"
+                                          class="btn-action-teal"
+                                          Style="width:200px"
+                                          IsBusy="@isSubmitting"
+                                          Type="ButtonType.Submit"
+                                          BusyText="Creando..."
+                                          Disabled="@isSubmitting" />
+                            <RadzenButton Text="Cancelar"
+                                          class="btn-action-light"
+                                          Style="width:150px"
+                                          Click="@(() => Nav.NavigateTo($"/evento/{eventoId}"))" />
+                        </div>
+
+                    </div>
+
+                    <!-- ===== COLUMNA DERECHA: Imagen de portada ===== -->
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold d-block">Imagen de portada*</label>
+
+                        <!-- Dropzone como <label>: el click siempre abre el selector de archivos correcto -->
+                        <label class="dropzone-area @(isDragOver ? "dropzone-drag-over" : "")"
+                               @ondragover:preventDefault
+                               @ondragenter="() => isDragOver = true"
+                               @ondragleave="() => isDragOver = false"
+                               @ondrop:preventDefault
+                               @ondrop="() => isDragOver = false">
+
+                            @if (!string.IsNullOrEmpty(previewUrl))
+                            {
+                                <!-- Estado CON imagen: ocupa todo + overlay "Cambiar" al hacer hover -->
+                                <img src="@previewUrl" alt="Portada del proyecto"
+                                     style="width:100%; height:100%; object-fit:cover; display:block;" />
+                                <div class="dropzone-change-overlay">
+                                    <RadzenIcon Icon="cloud_upload" Style="font-size:20px;" />
+                                    <span style="font-size:12px;">Cambiar imagen</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <!-- Estado VACÍO: icono + texto indicativo -->
+                                <div class="dropzone-placeholder">
+                                    <RadzenIcon Icon="cloud_upload" Style="font-size:48px; color: var(--primary-cyan);" />
+                                    <span class="fw-semibold" style="color:#475569; display:block; margin-bottom:4px;">Seleccione un archivo como portada</span>
+                                    <span class="text-muted" style="font-size:12px;">PNG, JPG, WEBP · Máx. 5MB</span>
+                                </div>
+                            }
+
+                            <!-- InputFile oculto, activado por el <label> padre al hacer click -->
+                            <InputFile OnChange="HandleFileSelected"
+                                       accept="image/*"
+                                       style="display:none;" />
+                        </label>
+
+                        <ValidationMessage For="@(() => proyectoDTO.urlPortada)" class="text-danger small mt-1 d-block" />
+                    </div>
+
+                </div>
+
+            </EditForm>
+        </RadzenCard>
+
+    </div>
+</div>
+
+@code {
+    private bool isSubmitting = false;
+    [Parameter]
+    public int eventoId { get; set; }
+
+    private ProyectoDTO proyectoDTO = new ProyectoDTO();
+    private string mensajeExito;
+    private bool cargandoCategorias = true;
+
+    // Para guardar el archivo en memoria antes de subirlo a Supabase
+    private Microsoft.AspNetCore.Components.Forms.IBrowserFile archivoSeleccionado;
+
+    private IEnumerable<int> idsSeleccionados = new List<int>();
+    private IEnumerable<CategoriaDTO> listaCategorias;
+    private UsuarioDTO usuarioLogeado;
+    private bool tieneNotificaciones = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await IServicio.ObtenerUsuarioLogeado();
+            if(usuarioLogeado != null)
+            {
+                var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+            }
+            cargandoCategorias = true;
+            listaCategorias = await IServicio.ObtenerCategoriasPorEventoAsync(eventoId);
+
+            var categoriaGeneral = listaCategorias.FirstOrDefault(c => c.nombre == "General");
+            if (categoriaGeneral != null)
+            {
+                idsSeleccionados = new List<int> { categoriaGeneral.categoriaId };
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // El usuario navegó a otra página rápido. Abortamos para no renderizar.
+            return;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al cargar categorías: {ex.Message}");
+            // inicializar lista vacía para evitar errores de renderizado
+            listaCategorias = new List<CategoriaDTO>();
+        }
+        finally
+        {
+            cargandoCategorias = false;
+        }
+    }
+
+    private void OnItemRender(DropDownItemRenderEventArgs<IEnumerable<int>> args)
+    {
+        var categoriaGeneral = listaCategorias.FirstOrDefault(c => c.nombre == "General");
+        if (args.Item is CategoriaDTO categoria && categoria.categoriaId == categoriaGeneral.categoriaId)
+        {
+            args.Disabled = true;
+        }
+    }
+
+    private void OnCategoriasChanged(IEnumerable<int> nuevosIds)
+    {
+        var categoriaGeneral = listaCategorias?.FirstOrDefault(c => c.nombre == "General");
+
+        if (categoriaGeneral != null)
+        {
+            var lista = nuevosIds?.ToList() ?? new List<int>();
+            if (!lista.Contains(categoriaGeneral.categoriaId))
+            {
+                lista.Insert(0, categoriaGeneral.categoriaId);
+            }
+            idsSeleccionados = lista;
+        }
+        else
+        {
+            idsSeleccionados = nuevosIds ?? new List<int>();
+        }
+    }
+
+    private string previewUrl;
+    private bool isDragOver;
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        if (e.FileCount > 0)
+        {
+            var file = e.File;
+            if (file == null) return;
+
+            // Definir formatos permitidos
+            var formatosPermitidos = new[] { "image/jpeg", "image/png", "image/webp" };
+
+            // Comprobar el Tipo MIME
+            if (!formatosPermitidos.Contains(file.ContentType))
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Archivo no válido",
+                    "Solo se permiten imágenes JPG, PNG o WEBP.");
+                return;
+            }
+
+            // Comprobar el tamaño
+            if (file.Size > 5 * 1024 * 1024)
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Archivo muy grande",
+                    "La imagen no debe superar los 5MB.");
+                return;
+            }
+
+            archivoSeleccionado = file;
+            proyectoDTO.urlPortada = "archivo_seleccionado";
+
+            // Generar previsualización en base64
+            try
+            {
+                using var stream = e.File.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                var bytes = ms.ToArray();
+                var base64 = Convert.ToBase64String(bytes);
+                var mimeType = e.File.ContentType;
+                previewUrl = $"data:{mimeType};base64,{base64}";
+            }
+            catch
+            {
+                previewUrl = null;
+            }
+        }
+    }
+
+    private bool mostrarErrorCategoria = false;
+
+    private async Task CrearProyectoAsync()
+    {
+        if (isSubmitting) return;
+        isSubmitting = true;
+        StateHasChanged();
+
+        try
+        {
+            if (idsSeleccionados == null || !idsSeleccionados.Any())
+            {
+                mostrarErrorCategoria = true;
+                return;
+            }
+            mostrarErrorCategoria = false;
+
+            if (archivoSeleccionado == null)
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Error", "La imagen de portada es obligatoria.");
+                return;
+            }
+            try
+            {
+                proyectoDTO.Categorias = listaCategorias
+                    .Where(c => idsSeleccionados.Contains(c.categoriaId))
+                    .ToList();
+
+                var categoriaGeneral = listaCategorias.FirstOrDefault(c => c.nombre == "General");
+                if (categoriaGeneral != null && !proyectoDTO.Categorias.Any(c => c.categoriaId == categoriaGeneral.categoriaId))
+                {
+                    proyectoDTO.Categorias.Add(categoriaGeneral);
+                }
+
+                using var stream = archivoSeleccionado.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024); // máximo: 5MB
+
+                int tipoProyecto = 1; // Valor por defecto
+                int id = await IServicio.CrearProyectoAsync(proyectoDTO, eventoId, stream, archivoSeleccionado.Name);
+
+                await IServicio.IncrementarVotosTotalesPorProyectoAsync(id);
+
+                await sujetoEvento.NotificarAsync(eventoId, "NuevoProyecto", proyectoDTO.Titulo);
+
+                mensajeExito = $"Proyecto creado correctamente (ID: {id})";
+
+                Nav.NavigateTo($"/evento/{eventoId}?nuevo=proyecto&nombreProyecto={Uri.EscapeDataString(proyectoDTO.Titulo)}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error al crear proyecto: {ex.Message}");
+                NotificationService.Notify(NotificationSeverity.Error, "Error", "Ocurrió un error al crear el proyecto. Inténtalo de nuevo.");
+            }
+        }
+        finally
+        {
+            isSubmitting = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await DialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions()
+            {
+                OkButtonText = "Cerrar Sesión",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "400px"
+            }
+        );
+
+        if (resultado is true)
+        {
+            await IServicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var u = await IServicio.ObtenerUsuarioLogeado();
+            if (u != null)
+            {
+                var origen = Uri.EscapeDataString(Nav.Uri);
+                Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?returnUrl={origen}");
+            }
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+}

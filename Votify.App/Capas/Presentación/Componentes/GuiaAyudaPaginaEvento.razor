@@ -1,0 +1,122 @@
+﻿@using Radzen
+@using Radzen.Blazor
+
+<style>
+    .guide-content p {
+        color: #475569;
+        line-height: 1.6;
+        font-size: 0.95rem;
+    }
+
+    .guide-content h4 {
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #f1f5f9;
+        color: var(--primary-violet);
+        font-weight: 800;
+    }
+
+    .guide-content h6 {
+        color: #1e293b;
+        font-weight: 800;
+        margin-top: 2rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 1.1rem;
+    }
+
+    .guide-content ul {
+        color: #475569;
+        padding-left: 1.5rem;
+    }
+
+    .guide-content li {
+        margin-bottom: 0.75rem;
+        line-height: 1.5;
+    }
+
+    .guide-alert {
+        background: #f0fdfa;
+        border-left: 4px solid #0d9488;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .guide-alert-warning {
+        background: #fffbeb;
+        border-left: 4px solid #f59e0b;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .step-badge {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue));
+        color: white;
+        min-width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+        font-weight: bold;
+    }
+</style>
+
+<div class="guide-content px-2 pb-4">
+    <h4>Guía del Visor de Evento</h4>
+    <p>Estás en la pantalla principal del evento. Esta página centraliza toda la interacción pública y competitiva. A continuación, se detallan las funcionalidades disponibles.</p>
+
+    <h6><span class="step-badge">1</span> Información del Evento</h6>
+    <p>En la cabecera superior y lateral izquierda podrás observar información clave:</p>
+    <ul>
+        <li><strong>Estado del evento:</strong> Podrás ver de un vistazo si el evento está <em>Programado</em>, <em>En Curso</em> o <em>Finalizado</em>, dependiendo de las fechas configuradas por el administrador.</li>
+        <li><strong>Tu Rol Actual:</strong> Una insignia te indicará con qué rol te has inscrito (Participante, Espectador, Jurado, o Administrador). Dependiendo de este rol, tendrás permisos distintos para interactuar.</li>
+    </ul>
+
+    <h6><span class="step-badge">2</span> Manejo de Inscripciones</h6>
+    <p>Si no te has unido aún, verás un botón destacado para <strong>"Unirse al evento"</strong>. Te pedirá que elijas tu rol y, en caso de seleccionar Jurado o Administrador, te exigirá introducir la contraseña correcta que ha configurado el creador.</p>
+    <div class="guide-alert-warning">
+        <RadzenIcon Icon="groups" Style="color: #f59e0b; font-size: 28px;" />
+        <div>
+            <strong>Límite de Aforo</strong><br />
+            Los eventos tienen un máximo de Participantes. Si intentas unirte como participante y el aforo está completo, el sistema te lo impedirá, pero podrás unirte como Espectador si lo deseas.
+        </div>
+    </div>
+
+    <h6><span class="step-badge">3</span> Tu Proyecto (Para Participantes)</h6>
+    <p>Si te uniste como Participante, tendrás acceso a un panel lateral que dice <strong>"Mi Proyecto"</strong>:</p>
+    <ul>
+        <li>Si no tienes uno, verás la opción de <strong>"Añadir proyecto"</strong>. Aquí podrás subir una imagen de portada, título, descripción y seleccionar la <strong>Categoría</strong> a la que te presentas (por ejemplo: "General", o categorías específicas creadas por los admins).</li>
+        <li>Una vez subido, hasta que un administrador revise tu perfil, el proyecto figurará como <strong>"No verificado"</strong> y no podrá recibir votos.</li>
+        <li>Puedes acceder para editar la información de tu proyecto en todo momento mientras no esté sujeto a bloqueos específicos de votaciones activas.</li>
+    </ul>
+
+    <h6><span class="step-badge">4</span> Lista de Proyectos y Búsqueda</h6>
+    <p>La vista central contiene el catálogo interactivo de todos los proyectos presentados:</p>
+    <ul>
+        <li><strong>Filtros y Búsqueda:</strong> Puedes filtrar por Categoría para ver solo los proyectos que compiten en una liga específica, o utilizar la barra de búsqueda para encontrar un proyecto o autor concreto.</li>
+        <li><strong>Filtro de Votaciones Activas:</strong> En la parte superior derecha hay un selector de Votaciones Activas. Al seleccionar una votación, el catálogo cambiará para mostrar exclusivamente los proyectos pertenecientes a la categoría de esa votación.</li>
+    </ul>
+
+    <h6><span class="step-badge">5</span> Emitir Votos</h6>
+    <p>Al hacer clic sobre cualquier proyecto del catálogo, accederás a la vista detallada del mismo. Si seleccionaste una Votación Activa previamente en el selector, el sistema te permitirá votar si cumples con el rol requerido (Jurado Experto o Jurado Popular):</p>
+    <ul>
+        <li>Si es un sistema por <strong>Puntos o Estrellas</strong>, solo tendrás que elegir la cantidad de puntos y enviarlo.</li>
+        <li>Si el administrador configuró <strong>Voto Baremado</strong>, se te presentarán todos los criterios (por ejemplo: Diseño, Viabilidad, Originalidad). Deberás asignar una puntuación a cada uno, y el sistema calculará tu voto final con el peso correspondiente.</li>
+        <li>Puedes acompañar tu voto con un comentario de feedback constructivo opcional.</li>
+    </ul>
+
+    <h6><span class="step-badge">6</span> Visualizar Rankings</h6>
+    <p>Cuando un evento tiene resultados listos, la cabecera (o el menú) habilitará el botón de <strong>"Clasificaciones"</strong> o "Podio", desde donde podrás visualizar los ganadores por categoría.</p>
+</div>

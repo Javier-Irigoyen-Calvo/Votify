@@ -1,0 +1,373 @@
+﻿@page "/evento/{EventoId:int}/inscripcion"
+
+@inject Votify.Capas.Presentación.Servicio.IServicio Servicio
+@inject NavigationManager Nav
+@inject NotificationService NotificationService
+@using Votify.Capas.Presentación.DTO
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.AspNetCore.Components.Web
+
+<style>
+    .password-wrapper {
+        position: relative;
+        width: 100%;
+    }
+
+    .password-toggle-icon {
+        position: absolute;
+        right: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        font-size: 1.4rem;
+        color: #64748b;
+        user-select: none;
+        z-index: 10;
+    }
+
+    .password-wrapper .rz-textbox {
+        padding-right: 3.5rem !important;
+    }
+</style>
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title">Inscripción al Evento</h1>
+        <p class="top-nav-description">Completa tu registro para participar en el evento.</p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenButton Text="Cancelar" Icon="close" class="btn-action-light" Click="@(() => Nav.NavigateTo("/inicio"))" />
+    </div>
+</div>
+
+<div class="main-container d-flex align-items-center justify-content-center" style="min-height: 80vh;">
+    @if (evento == null)
+    {
+        <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="height: 8px; border-radius: 4px; width: 200px;" />
+    }
+    else
+    {
+        <RadzenCard class="card-custom fade-in" Style="max-width: 600px; width: 100%; padding: 0; overflow: hidden;">
+            <div class="card-header-gradient rz-p-8 text-center" style="border-bottom: 1px solid #edf2f7;">
+                <div class="header-icon-gradient mx-auto mb-4">
+                    <RadzenIcon Icon="assignment_ind" Style="font-size: 36px;" />
+                </div>
+                <RadzenText TextStyle="TextStyle.H4" class="section-title mb-2" Style="font-size: 1.75rem !important;">@evento.nombre</RadzenText>
+                <RadzenText TextStyle="TextStyle.Body1" class="text-muted">Selecciona tu rol para unirte</RadzenText>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-start w-100 rz-px-6 rz-pt-4" style="color: var(--primary-blue);">
+                @if(eventoFinalizado)
+                {
+                    <RadzenIcon Icon="info" class="rz-me-2 flex-shrink-0" />
+                    <span style="font-size: 14px; font-weight: 500;">Inscripción abierta solamente para espectadores. El evento ha finalizado.</span>
+                }
+                else if (eventoHaEmpezado)
+                {
+                    <RadzenIcon Icon="info" class="rz-me-2 flex-shrink-0" />
+                    @if (primeraVotacionEmpezada)
+                    {
+                        <span style="font-size: 14px; font-weight: 500;">Inscripción para administradores, jurados y participantes cerrada. El evento ya ha comenzado y han empezado las votaciones.</span>
+                    }
+                    else
+                    {
+                        <span style="font-size: 14px; font-weight: 500;">Inscripción para administradores y participantes cerrada. El evento ya ha comenzado.</span>
+                    }
+                }
+                else if (participantesLleno)
+                {
+                    <RadzenIcon Icon="info" class="rz-me-2 flex-shrink-0" />
+                    <span style="font-size: 14px; font-weight: 500;">Inscripción para participantes cerrada. Aforo completo, ya se ha alcanzado el número máximo permitido (@evento?.maxParticipantes).</span>
+                }
+            </div>
+
+            <div class="rz-p-8">
+                <RadzenText TextStyle="TextStyle.Subtitle2" class="field-label mb-3">Selecciona tu Rol</RadzenText>
+
+                <div class="roles-container mb-4">
+                    @foreach (var r in roles)
+                    {
+                        var roleValue = r.Value;
+                        var isSelected = (selectedRol == roleValue);
+
+                        <RadzenButton Click="@(() => SeleccionarRol(roleValue))"
+                                      ButtonStyle="@(isSelected ? ButtonStyle.Primary : ButtonStyle.Light)"
+                                      Variant="@(isSelected ? Variant.Flat : Variant.Outlined)"
+                                      Disabled="@RolDeshabilitado(roleValue)"
+                                      class="rz-p-4 mb-2 w-100 text-start"
+                                      Style="@((isSelected ? "border: 2px solid var(--primary-blue) !important; background-color: #f0f7ff !important;" : "border: 1px solid #e2e8f0 !important; background-color: white !important;") + " height: auto; text-transform: none;")">
+                            <ChildContent>
+                                <div class="d-flex align-items-center w-100" style="color: @(isSelected ? "var(--primary-blue)" : "#4a5568")">
+                                    <RadzenIcon Icon="@(isSelected ? "radio_button_checked" : "radio_button_unchecked")"
+                                                class="rz-me-2" />
+                                    <div class="role-icon rz-ms-1 rz-me-3" style="font-size: 24px;">
+                                        <RadzenIcon Icon="@GetRolIcon(roleValue)" />
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <RadzenText TextStyle="TextStyle.Subtitle2" class="mb-0 fw-bold" Style="color: inherit">@r.Text</RadzenText>
+                                        <RadzenText TextStyle="TextStyle.Caption" class="text-muted mb-0" Style="color: inherit; opacity: 0.8;">@GetRolDescription(roleValue)</RadzenText>
+                                    </div>
+                                </div>
+                            </ChildContent>
+                        </RadzenButton>
+                    }
+                </div>
+
+                @if (RequiresPassword(selectedRol))
+                {
+                    <div class="rz-mt-4 rz-mb-4 fade-in">
+                        <RadzenLabel Text="Contraseña Requerida" class="field-label" Component="Password" />
+
+                        <div class="password-wrapper">
+                            <RadzenTextBox id="Contrasenya"
+                                           Value="@inputPassword"
+                                           @oninput="@(args => inputPassword = args.Value.ToString())"
+                                           Name="contraAdmin"
+                                           Placeholder="••••••••"
+                                           Type="@(mostrarContrasenya ? "text" : "password")"
+                                           Style="width: 100%; height: 4.5rem; font-size: 1.1rem; padding: 0 3.5rem 0 1rem; border-radius: 14px;"
+                                           @onkeyup="HandleKeyUp" />
+
+                            <RadzenIcon Icon="@(mostrarContrasenya ? "visibility" : "visibility_off")"
+                                        class="password-toggle-icon"
+                                        @onclick="AlternarVisibilidad" />
+                        </div>
+                    </div>
+                }
+
+                @if (selectedRol == RolDTO.Participante && participantesLleno)
+                {
+                    <div class="alert alert-warning d-flex align-items-center mt-3" style="border-radius: 12px;">
+                        <RadzenIcon Icon="warning" class="rz-me-2" Style="font-size: 24px; color: #b45309;" />
+                        <div>
+                            <strong>Aforo completo</strong>
+                            <p class="mb-0" style="font-size: 0.9rem;">Ya se ha alcanzado el número máximo de participantes permitidos para este evento (@evento?.maxParticipantes).</p>
+                        </div>
+                    </div>
+                }
+
+
+                <div class="d-flex gap-3 mt-4">
+                    <RadzenButton Text="Unirme al Evento"
+                                  class="btn-primary-gradient flex-grow-1 rz-py-4"
+                                  Icon="check_circle"
+                                  Disabled="@((RequiresPassword(selectedRol) && inputPassword.Length == 0) || RolDeshabilitado(selectedRol))"
+                                  Click="@HandleInscripcion" />
+                </div>
+            </div>
+
+
+        </RadzenCard>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int EventoId { get; set; }
+
+    private EventoDTO evento;
+    private RolDTO selectedRol = RolDTO.Espectador;
+    private int? usuarioId;
+    private string inputPassword = "";
+    private bool mostrarContrasenya = false;
+    private bool participantesLleno = false;
+    private bool eventoHaEmpezado => evento != null && DateTime.UtcNow >= evento.fechaHoraInicio;
+    private bool eventoFinalizado => evento?.estadoFinalizado == true; 
+    private bool primeraVotacionEmpezada = false;
+
+    private bool RolDeshabilitado(RolDTO rol) => rol switch
+    {
+        RolDTO.Participante => eventoHaEmpezado,
+        RolDTO.Administrador => eventoHaEmpezado,
+        RolDTO.Jurado => primeraVotacionEmpezada,
+        RolDTO.Espectador => false,
+        _ => false
+    };
+
+    public class RoleItem
+    {
+        public string Text { get; set; }
+        public RolDTO Value { get; set; }
+    }
+
+    private List<RoleItem> roles = new List<RoleItem>
+    {
+        new RoleItem { Text = "Espectador", Value = RolDTO.Espectador },
+        new RoleItem { Text = "Participante", Value = RolDTO.Participante },
+        new RoleItem { Text = "Jurado", Value = RolDTO.Jurado },
+        new RoleItem { Text = "Administrador", Value = RolDTO.Administrador }
+    };
+
+
+
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            UsuarioDTO usuario = await Servicio.ObtenerUsuarioLogeado();
+            usuarioId = usuario.usuarioId;
+
+            evento = await Servicio.ObtenerEventoPorIdAsync(EventoId);
+            if (evento == null)
+            {
+                Nav.NavigateTo("/inicio");
+            }
+            else
+            {
+                var inscripciones = await Servicio.ObtenerInscripcionesPorEventoAsync(EventoId);
+                int numParticipantes = inscripciones.Count(i => i.rol == RolDTO.Participante);
+                participantesLleno = numParticipantes >= evento.maxParticipantes;
+                var votaciones = await Servicio.ObtenerVotacionesPorEventoAsync(EventoId);
+                primeraVotacionEmpezada = votaciones.Any(v => DateTime.UtcNow >= v.fechaHoraInicio);
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // El usuario navegó a otra página rápido. Abortamos para no renderizar.
+            return;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error al obtener datos: {ex.Message}");
+            Nav.NavigateTo("/inicio");
+        }
+    }
+
+
+    private void SeleccionarRol(RolDTO rol)
+    {
+        selectedRol = rol;
+        inputPassword = "";
+        StateHasChanged();
+    }
+
+
+    private async Task HandleInscripcion()
+    {
+        try
+        {
+            if (selectedRol == RolDTO.Jurado)
+            {
+                if (inputPassword.Equals(evento.contraJurado))
+                {
+                    selectedRol = RolDTO.Jurado;
+                }
+                else
+                {
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Error,
+                        Summary = "Contraseña Incorrecta",
+                        Detail = "La contraseña ingresada para el rol de Jurado es incorrecta.",
+                        Duration = 4000
+                    });
+                    return;
+                }
+            }
+            else if (selectedRol == RolDTO.Administrador)
+            {
+                if (inputPassword.Equals(evento.contraAdmin))
+                {
+                    selectedRol = RolDTO.Administrador;
+                }
+                else
+                {
+                    NotificationService.Notify(new NotificationMessage
+                    {
+                        Severity = NotificationSeverity.Error,
+                        Summary = "Contraseña Incorrecta",
+                        Detail = "La contraseña ingresada para el rol de Administrador es incorrecta.",
+                        Duration = 4000
+                    });
+                    return;
+                }
+            }
+            var inscripcionDto = new InscripcionDTO
+            {
+                usuarioId = usuarioId.Value,
+                eventoId = EventoId,
+                rol = selectedRol
+            };
+
+            await Servicio.RegistrarInscripcionAsync(inscripcionDto);
+
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Success,
+                Summary = "¡Inscripción Exitosa!",
+                Detail = $"Te has unido a {evento.nombre} como {selectedRol}.",
+                Duration = 4000
+            });
+
+            Nav.NavigateTo($"/evento/{EventoId}");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error",
+                Detail = ex.Message ?? "No se pudo completar la inscripción.",
+                Duration = 4000
+            });
+        }
+    }
+
+    private string GetRolDescription(RolDTO rol)
+    {
+        return rol switch
+        {
+            RolDTO.Espectador => "Puedes ver los proyectos, votar por tus favoritos y visualizar los resultados, pero no puedes inscribir proyectos.",
+            RolDTO.Participante => "Puedes inscribir proyectos y participar activamente en el evento.",
+            RolDTO.Jurado => "Tienes la responsabilidad de evaluar y calificar los proyectos.",
+            RolDTO.Administrador => "Control total sobre la gestión del evento.",
+            _ => ""
+        };
+    }
+
+    private string GetRolIcon(RolDTO rol)
+    {
+        return rol switch
+        {
+            RolDTO.Espectador => "visibility",
+            RolDTO.Participante => "person_add",
+            RolDTO.Jurado => "gavel",
+            RolDTO.Administrador => "admin_panel_settings",
+            _ => "person"
+        };
+    }
+
+    private bool RequiresPassword(RolDTO rol)
+    {
+        if (evento == null) return false;
+        return rol switch
+        {
+            RolDTO.Jurado => !string.IsNullOrEmpty(evento.contraJurado),
+            RolDTO.Administrador => !string.IsNullOrEmpty(evento.contraAdmin),
+            _ => false
+        };
+    }
+
+    private void AlternarVisibilidad()
+    {
+        mostrarContrasenya = !mostrarContrasenya;
+    }
+
+    private async Task HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await HandleInscripcion();
+        }
+    }
+}
+

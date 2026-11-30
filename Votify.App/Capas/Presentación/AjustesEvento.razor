@@ -1,0 +1,393 @@
+@page "/admin/evento/{eventoId:int}/ajustes"
+@inject NavigationManager Nav
+@inject NotificationService NotificationService
+@inject IServicio IServicio
+@inject DialogService DialogService
+@inject Votify.Capas.Lógica_de_negocio.Observer.ISujetoEvento sujetoEvento
+@using Radzen
+@using Radzen.Blazor
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Presentación.Servicio
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Forms
+
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title">@(eventoOriginal != null ? $"Ajustes del evento {eventoOriginal.nombre}" : "Ajustes del evento")</h1>
+        <p class="top-nav-description mb-0 mt-2" style="color: #cbd5e1; font-size: 0.85rem; font-weight: 500; opacity: 0.9;">
+            Modifique la información general del evento.
+            </p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+            <Template>
+                <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                    @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                    {
+                        <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                    }
+                    @if (tieneNotificaciones)
+                    {
+                        <div class="notification-dot"></div>
+                    }
+                </div>
+            </Template>
+            <ChildContent>
+                <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+            </ChildContent>
+        </RadzenProfileMenu>
+        <RadzenButton Text="Volver al evento" Icon="arrow_back" class="btn-action-light" Click="@(() => Nav.NavigateTo($"/admin/evento/{eventoId}"))" />
+    </div>
+</div>
+<div class="event-layout">
+    <div style="width: 280px; flex-shrink: 0;"></div>
+    <aside class="event-sidebar fade-in">
+        <div class="event-sidebar-content">
+            <div>
+                <h4 class="sidebar-title">Panel de Control</h4>
+                <div class="d-flex flex-column gap-3 mt-3">
+                    <RadzenButton Text="Dashboard" Icon="dashboard" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"admin/evento/{eventoId}"))" />
+                    <RadzenButton Text="Votaciones y Premios" Icon="how_to_vote" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/configuracion-votacion"))" />
+                    <RadzenButton Text="Categorías" Icon="category" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/crear-categoria"))" />
+                    <RadzenButton Text="Ver Rankings" Icon="leaderboard" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/ranking"))" />
+                    <RadzenButton Text="Gestión de proyectos" Icon="groups" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/gestion-proyectos"))" />
+                    <RadzenButton Text="Lista de Usuarios" Icon="group" class="btn-sidebar-nav" Click="@(() => Nav.NavigateTo($"/evento/{eventoId}/usuarios"))" />
+                    <RadzenButton Text="Ajustes de Evento" Icon="settings" class="btn-sidebar-nav active" />
+                    @if (!eventoHaComenzado)
+                    {
+                        <div style="margin-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;">
+                            <RadzenButton Text="Eliminar Evento" Icon="delete_sweep" class="btn-sidebar-nav custom-danger-btn" Click="@(() => Nav.NavigateTo($"/admin/evento/{eventoId}?Eliminar=true"))" />
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="mt-auto">
+                <div class="p-3" style="background: rgba(0,0,0,0.1); border-radius: 12px;">
+                    <RadzenIcon Icon="admin_panel_settings" Style="color: var(--primary-cyan); font-size: 24px; margin-bottom: 8px;" />
+                    <p class="mb-0" style="font-size: 0.85rem; color: #cbd5e1; line-height: 1.4;">
+                        Sesión como Organizador Oficial del Evento.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </aside>
+    <div class="main-container flex-grow-1" style="min-width: 0; padding: 2rem;">
+        @if (isLoading)
+        {
+            <div class="d-flex justify-content-center align-items-center" style="height: 50vh;">
+                <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="width: 200px;" />
+            </div>
+        }
+        else if (evento == null)
+        {
+            <p>Evento no encontrado.</p>
+        }
+        else
+        {
+            <RadzenCard class="card-custom rz-p-6 rz-mb-6 fade-in" Style="max-width: 800px; margin: 0 auto;">
+                <h4 class="fw-bold mb-4" style="color: var(--primary-violet);">Información del Evento</h4>
+
+                @if (eventoHaComenzado)
+                {
+                    <div class="alert alert-warning d-flex align-items-center mb-4" style="border-radius: 12px;">
+                        <RadzenIcon Icon="warning" class="rz-me-3" Style="font-size: 24px;" />
+                        <div>
+                            <h5 class="mb-1 fw-bold">El evento ya ha comenzado</h5>
+                            <p class="mb-0">Algunos ajustes como el nombre, máximo de participantes o la fecha de inicio no pueden modificarse. Puedes cambiar la fecha de fin si es necesario extenderlo, pero asegúrate de que sea posterior a la actual.</p>
+                        </div>
+                    </div>
+                }
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="color: #475569;">Nombre del Evento *</label>
+                    <RadzenTextBox Style="width:100%" Value="@evento.nombre" @oninput="@((args) => evento.nombre = args.Value.ToString())" Placeholder="Nombre del evento" Disabled="@eventoHaComenzado" />
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="color: #475569;">Descripción *</label>
+                    <RadzenTextArea Style="width:100%" Rows="5" Value="@evento.descripcion" @oninput="@((args) => evento.descripcion = args.Value.ToString())" Placeholder="Descripción del evento" />
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold" style="color: #475569;">Fecha de Inicio *</label>
+                        <RadzenDatePicker Style="width:100%" ShowTime="true" DateFormat="dd/MM/yyyy HH:mm"
+                                          TValue="DateTime?" Value="@evento.fechaHoraInicio"
+                                          Change="@((args) => ValidarYCorregirFechaEvento(true, args))"
+                                          Min="DateTime.Now.Date" Max="@evento.fechaHoraFin.Date.AddDays(1).AddTicks(-1)"
+                                          InitialViewDate="@evento.fechaHoraInicio"
+                                          Disabled="@eventoHaComenzado" />
+                    </div>
+                    <div class="col-md-6 mb-4">
+                        <label class="form-label fw-bold" style="color: #475569;">Fecha de Fin *</label>
+                        <RadzenDatePicker Style="width:100%" ShowTime="true" DateFormat="dd/MM/yyyy HH:mm"
+                                          TValue="DateTime?" Value="@evento.fechaHoraFin"
+                                          Change="@((args) => ValidarYCorregirFechaEvento(false, args))"
+                                          Min="@evento.fechaHoraInicio.Date"
+                                          InitialViewDate="@evento.fechaHoraFin" />
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="color: #475569;">Máximo Participantes</label>
+                    <RadzenNumeric Style="width:100%" Value="evento.maxParticipantes" @oninput="@((args) => ActualizarMaxParticipantesInstantaneo(args.Value.ToString()))" Min="@(totalParticipantes < 3 ? 3 : totalParticipantes)" Disabled="@eventoHaComenzado" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold" style="color: #475569;">Notificaciones Globales</label>
+                    <div class="text-muted small mb-2">Habilita o deshabilita las notificaciones globales del sistema para este evento.</div>
+                    <RadzenSwitch @bind-Value="evento.notificaciones" />
+                </div>
+
+                <div class="mt-4 d-flex justify-content-end gap-3">
+                    <RadzenButton Text="Guardar Cambios" Icon="save" class="btn-action-teal" Click="GuardarCambios" IsBusy="@isSubmitting" BusyText="Guardando..." Disabled="@(!EventoHaCambiado())" />
+                </div>
+            </RadzenCard>
+        }
+    </div>
+</div>
+@code {
+    [Parameter] public int eventoId { get; set; }
+    private EventoDTO evento;
+    private UsuarioDTO usuarioLogeado;
+    private InscripcionDTO inscripcionActual;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private bool eventoHaComenzado = false;
+    private bool tieneNotificaciones = false;
+    public EventoDTO eventoOriginal { get; set; }
+    private int totalParticipantes = 0;
+
+    private EventoDTO ClonarEvento(EventoDTO origen)
+    {
+        if (origen == null) return null;
+
+        if (origen is EventoPredDTO eventoPred)
+        {
+            return new EventoPredDTO
+            {
+                eventoId = eventoPred.eventoId,
+                nombre = eventoPred.nombre,
+                descripcion = eventoPred.descripcion,
+                fechaHoraInicio = eventoPred.fechaHoraInicio,
+                fechaHoraFin = eventoPred.fechaHoraFin,
+                maxParticipantes = eventoPred.maxParticipantes,
+                PlantillaBaremoAsignada = eventoPred.PlantillaBaremoAsignada,
+                notificaciones = eventoPred.notificaciones
+            };
+        }
+
+        throw new InvalidOperationException("Tipo de evento no reconocido para clonar.");
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await IServicio.ObtenerUsuarioLogeado();
+            if (usuarioLogeado == null)
+            {
+                Nav.NavigateTo("/inicio");
+                return;
+            }
+            if (usuarioLogeado != null)
+            {
+                var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+            }
+            inscripcionActual = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(usuarioLogeado.usuarioId, eventoId);
+            if (inscripcionActual?.rol != RolDTO.Administrador)
+            {
+                Nav.NavigateTo($"/evento/{eventoId}");
+                return;
+            }
+            evento = await IServicio.ObtenerEventoPorIdAsync(eventoId);
+
+
+            // evento.fechaHoraInicio = evento.fechaHoraInicio.ToLocalTime();
+            // evento.fechaHoraFin = evento.fechaHoraFin.ToLocalTime();
+            evento.fechaHoraInicio = DateTime.SpecifyKind(evento.fechaHoraInicio, DateTimeKind.Utc).ToLocalTime();
+            evento.fechaHoraFin = DateTime.SpecifyKind(evento.fechaHoraFin, DateTimeKind.Utc).ToLocalTime();
+
+            eventoOriginal = ClonarEvento(evento);
+
+            totalParticipantes = await IServicio.ObtenerTotalParticipantesPorEventoAsync(eventoId);
+
+            eventoHaComenzado = evento.fechaHoraInicio <= DateTime.Now;
+            isLoading = false;
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Error", "Error al cargar ajustes.");
+            Nav.NavigateTo($"/admin/evento/{eventoId}");
+        }
+    }
+
+    private bool EventoHaCambiado()
+    {
+        if (evento == null || eventoOriginal == null) return false;
+
+        return evento.nombre != eventoOriginal.nombre ||
+               evento.descripcion != eventoOriginal.descripcion ||
+               evento.fechaHoraInicio != eventoOriginal.fechaHoraInicio ||
+               evento.fechaHoraFin != eventoOriginal.fechaHoraFin ||
+               evento.maxParticipantes != eventoOriginal.maxParticipantes ||
+               evento.PlantillaBaremoAsignada != eventoOriginal.PlantillaBaremoAsignada ||
+               evento.notificaciones != eventoOriginal.notificaciones;
+    }
+
+    private async Task GuardarCambios()
+    {
+        if (string.IsNullOrWhiteSpace(evento.nombre) || string.IsNullOrWhiteSpace(evento.descripcion))
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Campos incompletos", "El nombre y descripción son obligatorios.");
+            return;
+        }
+        if (evento.fechaHoraFin <= evento.fechaHoraInicio)
+        {
+            NotificationService.Notify(NotificationSeverity.Warning, "Fechas inválidas", "La fecha de fin debe ser posterior a la de inicio.");
+            return;
+        }
+
+        // VALIDAR CON VOTACIONES
+        var categorias = await IServicio.ObtenerCategoriasPorEventoAsync(evento.eventoId);
+        if (categorias != null)
+        {
+            foreach (var c in categorias)
+            {
+                var votaciones = await IServicio.ObtenerVotacionesPorCategoriaAsync(c.categoriaId);
+                if (votaciones != null)
+                {
+                    foreach (var v in votaciones)
+                    {
+                        if (v.fechaHoraInicio < evento.fechaHoraInicio.ToUniversalTime())
+                        {
+                            NotificationService.Notify(NotificationSeverity.Error, "Conflicto de fechas", $"La votación '{v.nombre}' de la categoría '{c.nombre}' inicia antes que la nueva fecha del evento. Por favor, modifica sus fechas primero.", duration: 8000);
+                            return;
+                        }
+                        if (v.fechaHoraFin > evento.fechaHoraFin.ToUniversalTime())
+                        {
+                            NotificationService.Notify(NotificationSeverity.Error, "Conflicto de fechas", $"La votación '{v.nombre}' de la categoría '{c.nombre}' finaliza después que la nueva fecha de fin del evento. Por favor, modifica sus fechas primero.", duration: 8000);
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        isSubmitting = true;
+        StateHasChanged();
+        try
+        {
+            var eventoDto = new EventoPredDTO
+            {
+                eventoId = evento.eventoId,
+                nombre = evento.nombre,
+                descripcion = evento.descripcion,
+                fechaHoraInicio = evento.fechaHoraInicio,
+                fechaHoraFin = evento.fechaHoraFin,
+                maxParticipantes = evento.maxParticipantes,
+                estadoFinalizado = evento.estadoFinalizado,
+                notificaciones = evento.notificaciones
+            };
+            await IServicio.ActualizarEventoAsync(eventoDto);
+
+            string mensajeNotif = $"El administrador ha actualizado los ajustes del evento \"{evento.nombre}\".";
+            await IServicio.GenerarNotificacionEventoAsync(evento.eventoId, "ConfiguracionCambiada", mensajeNotif);
+
+            await sujetoEvento.NotificarAsync(evento.eventoId, "ConfiguracionCambiada", mensajeNotif);
+            NotificationService.Notify(NotificationSeverity.Success, "Ajustes guardados", "El evento se ha actualizado correctamente.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Error", "No se pudieron guardar los ajustes.");
+        }
+        finally
+        {
+            isSubmitting = false;
+            eventoOriginal = ClonarEvento(evento);
+            StateHasChanged();
+        }
+    }
+
+    private async Task ValidarYCorregirFechaEvento(bool esFechaInicio, object newValue)
+    {
+        if (newValue == null)
+        {
+            // Ignoramos los valores nulos que se producen mientras el usuario escribe manualmente una fecha
+            return;
+        }
+        else
+        {
+            DateTime nuevaFecha = (DateTime)newValue;
+
+            if (esFechaInicio)
+                evento.fechaHoraInicio = nuevaFecha;
+            else
+                evento.fechaHoraFin = nuevaFecha;
+        }
+
+        if (evento.fechaHoraFin <= evento.fechaHoraInicio)
+        {
+            evento.fechaHoraFin = evento.fechaHoraInicio.AddHours(1);
+
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Ajuste automático",
+                Detail = "La fecha de fin se ha ajustado para ser posterior al inicio."
+            });
+        }
+
+        StateHasChanged();
+    }
+
+    private void ActualizarMaxParticipantesInstantaneo(string stringValue)
+    {
+        if (int.TryParse(stringValue, out int nuevoValor))
+        {
+            evento.maxParticipantes = nuevoValor < totalParticipantes ? totalParticipantes : nuevoValor < 3 ? 3 : nuevoValor;
+        }
+        else if (string.IsNullOrEmpty(stringValue))
+        {
+            evento.maxParticipantes = totalParticipantes;
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await DialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions() { OkButtonText = "Cerrar Sesión", CancelButtonText = "Cancelar", CssClass = "votify-dialog", Width = "400px" }
+        );
+        if (resultado is true)
+        {
+            await IServicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var origen = Uri.EscapeDataString(Nav.Uri);
+            Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?returnUrl={origen}");
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+}

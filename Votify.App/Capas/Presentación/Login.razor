@@ -1,0 +1,298 @@
+﻿@page "/"
+@inject Votify.Capas.Presentación.Servicio.IServicio Servicio
+@inject NavigationManager Nav
+@inject NotificationService NotificationService
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.AspNetCore.Components.Web
+@using Votify.Capas.Presentación.DTO
+
+<style>
+    input[type="password"]::-ms-reveal {
+        display: none;
+    }
+
+    input[type="password"]::-ms-clear {
+        display: none;
+    }
+
+    .rz-textbox:focus, .rz-password:focus {
+        border-color: var(--primary-blue) !important;
+        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.1) !important;
+    }
+
+    .main-container {
+        padding: 2rem !important;
+    }
+
+    .password-wrapper {
+        position: relative;
+        width: 100%;
+    }
+
+    .password-toggle-icon {
+        position: absolute;
+        right: 16px;
+        top: 50%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        font-size: 1.4rem;
+        color: #64748b;
+        user-select: none;
+        z-index: 10;
+    }
+
+    .password-wrapper .rz-textbox {
+        padding-right: 3.5rem !important;
+    }
+
+    .votify-logo-circle.avatar-perfil {
+        padding: 0 !important;
+    }
+</style>
+
+@if (mostrarAnimacion)
+{
+    <div class="welcome-overlay">
+        <!-- Blobs decorativos -->
+        <div class="welcome-blob welcome-blob-1"></div>
+        <div class="welcome-blob welcome-blob-2"></div>
+        <div class="welcome-blob welcome-blob-3"></div>
+
+        <!-- Ranking lateral (Simulado) -->
+        <div class="welcome-ranking">
+            <div class="welcome-ranking-title">
+                <RadzenIcon Icon="leaderboard" Style="font-size: 14px;" />
+                Ranking Global
+            </div>
+            <div class="welcome-ranking-row">
+                <div class="welcome-rank-badge rank-gold">1</div>
+                <div class="welcome-rank-info">
+                    <div class="welcome-rank-name">Eco-Smart Home</div>
+                    <div class="welcome-rank-bar-wrap"><div class="welcome-rank-bar" style="width: 95%;"></div></div>
+                </div>
+            </div>
+            <div class="welcome-ranking-row">
+                <div class="welcome-rank-badge rank-silver">2</div>
+                <div class="welcome-rank-info">
+                    <div class="welcome-rank-name">AI Assistant</div>
+                    <div class="welcome-rank-bar-wrap"><div class="welcome-rank-bar" style="width: 80%;"></div></div>
+                </div>
+            </div>
+            <div class="welcome-ranking-row">
+                <div class="welcome-rank-badge rank-bronze">3</div>
+                <div class="welcome-rank-info">
+                    <div class="welcome-rank-name">Health Tracker</div>
+                    <div class="welcome-rank-bar-wrap"><div class="welcome-rank-bar" style="width: 65%;"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Centro: Logo y Texto -->
+        <div class="welcome-center">
+            <div class="votify-logo-circle avatar-perfil">
+                @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                {
+                    <img src="@usuarioLogeado.urlImagenPerfil"
+                         alt="Foto de perfil"
+                         style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;" />
+                }
+                else
+                {
+                    <div class="votify-logo-circle">
+                        <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+                    </div>
+                }
+            </div>
+            <h1 class="welcome-title">¡Bienvenido a Votify, @usuarioLogeado.nombre!</h1>
+            <p class="welcome-subtitle">Cargando eventos disponibles...</p>
+        </div>
+
+        <!-- Tarjetas flotantes (Derecha) -->
+        <div class="welcome-cards-area">
+            <div class="welcome-project-card">
+                <div class="welcome-project-icon icon-blue">
+                    <RadzenIcon Icon="rocket_launch" />
+                </div>
+                <div class="welcome-project-info">
+                    <div class="welcome-project-name">Innova App</div>
+                    <div class="welcome-project-votes">128 votos</div>
+                    <div class="welcome-project-vote-bar" style="width: 70%;"></div>
+                </div>
+            </div>
+            <div class="welcome-project-card">
+                <div class="welcome-project-icon icon-teal">
+                    <RadzenIcon Icon="lightbulb" />
+                </div>
+                <div class="welcome-project-info">
+                    <div class="welcome-project-name">Green Energy</div>
+                    <div class="welcome-project-votes">94 votos</div>
+                    <div class="welcome-project-vote-bar" style="width: 50%;"></div>
+                </div>
+            </div>
+            <div class="welcome-project-card">
+                <div class="welcome-project-icon icon-violet">
+                    <RadzenIcon Icon="auto_awesome" />
+                </div>
+                <div class="welcome-project-info">
+                    <div class="welcome-project-name">Cyber Sec</div>
+                    <div class="welcome-project-votes">76 votos</div>
+                    <div class="welcome-project-vote-bar" style="width: 40%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loader -->
+        <div class="welcome-loader">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    </div>
+}
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo logo-disabled">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title">Inicio de Sesión</h1>
+        <p class="top-nav-description">Accede a tu cuenta para gestionar tus proyectos y votaciones.</p>
+    </div>
+</div>
+
+<div class="main-container d-flex align-items-center justify-content-center" style="min-height: calc(100vh - 120px); padding: 1rem !important;">
+    <RadzenCard class="card-custom fade-in" Style="max-width: 400px; width: 100%; padding: 0; overflow: hidden; margin-top: -2rem;">
+
+        <div class="card-header-gradient rz-p-4 text-center" style="border-bottom: 1px solid #edf2f7;">
+            <div class="header-icon-gradient mx-auto mb-2" style="width: 48px; height: 48px; display: flex; justify-content: center; align-items: center;">
+                <RadzenIcon Icon="account_circle" Style="font-size: 26px; margin: 0;" />
+            </div>
+            <RadzenText TextStyle="TextStyle.H5" class="section-title mb-1" Style="font-weight: 800;">Bienvenido</RadzenText>
+            <RadzenText TextStyle="TextStyle.Body2" class="text-muted" Style="margin: 0;">Ingresa tus credenciales</RadzenText>
+        </div>
+
+        <div class="rz-p-5">
+            <div class="rz-mb-3">
+                <RadzenLabel Text="Correo Electrónico" class="field-label" Component="Email" Style="font-size: 0.8rem; margin-bottom: 4px;" />
+                <div class="d-flex align-items-center">
+                    <RadzenTextBox id="Email" @bind-Value="@email" Style="width: 100%; height: 2.6rem; font-size: 0.95rem; padding: 0 0.8rem; border-radius: 8px;" Placeholder="nombre@ejemplo.com" Name="Email" @onkeyup="HandleKeyUp" />
+                </div>
+            </div>
+
+            <div class="rz-mb-3 position-relative">
+                <RadzenLabel Text="Contraseña" class="field-label" Component="Password" Style="font-size: 0.8rem; margin-bottom: 4px;" />
+                <div class="password-wrapper">
+                    <RadzenTextBox id="Password" @bind-Value="@password" Name="Password" Placeholder="••••••••" @onkeyup="HandleKeyUp" Type="@(mostrarContrasenya ? "text" : "password")" Style="width: 100%; height: 2.6rem; font-size: 0.95rem; padding: 0 2.5rem 0 0.8rem; border-radius: 8px;" />
+                    <RadzenIcon Icon="@(mostrarContrasenya ? "visibility" : "visibility_off")" class="password-toggle-icon" Style="font-size: 1.1rem; right: 12px;" @onclick="AlternarVisibilidad" />
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end align-items-center rz-mb-4">
+                <RadzenLink Path="forgot-password" Text="¿Olvidaste tu contraseña?" Style="color: var(--primary-blue); font-size: 0.8rem; font-weight: 600;" />
+            </div>
+
+            <RadzenButton Text="Iniciar Sesión" class="btn-primary-gradient w-100" Click="@HandleLogin" IsLoading="@isLoading" Style="border-radius: 8px; font-weight: bold; font-size: 1rem; height: 2.8rem; padding: 0;" />
+        </div>
+
+        <div class="rz-p-4 text-center" style="background-color: #f8fafc; border-top: 1px solid #e2e8f0;">
+            <RadzenText TextStyle="TextStyle.Body2" class="text-muted" Style="margin: 0; font-size: 0.85rem;">
+                ¿No tienes una cuenta? <RadzenLink Path="signin" Text="Regístrate" Style="color: var(--primary-teal); font-weight: 800;" />
+            </RadzenText>
+        </div>
+    </RadzenCard>
+</div>
+
+
+@code {
+    private string email;
+    private string password = "";
+    private bool mostrarContrasenya = false;
+    private bool mostrarAnimacion = false;
+    private bool isLoading = false;
+    private UsuarioDTO usuarioLogeado;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = await Servicio.ObtenerUsuarioLogeado();
+        if (user != null)
+        {
+            Nav.NavigateTo("/inicio");
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Warning,
+                Summary = "Campos incompletos",
+                Detail = "Por favor, completa todos los campos para continuar.",
+                Duration = 4000
+            });
+            return;
+        }
+
+        isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            var result = await Servicio.LoginAsync(email, password);
+            if (result > 0)
+            {
+                usuarioLogeado = await Servicio.ObtenerUsuarioLogeado();
+                mostrarAnimacion = true;
+                StateHasChanged();
+                await Task.Delay(2500); // Wait for the animation to finish
+                Nav.NavigateTo("/inicio");
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error de acceso",
+                Detail = "Credenciales incorrectas. Por favor, inténtelo de nuevo.",
+                Duration = 4000
+            });
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Summary = "Error en el sistema",
+                Detail = "Ha ocurrido un error al intentar iniciar sesión. Inténtelo de nuevo",
+                Duration = 4000
+            });
+            Console.WriteLine($"Error al iniciar sesión: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await HandleLogin();
+        }
+    }
+
+    private void AlternarVisibilidad()
+    {
+        mostrarContrasenya = !mostrarContrasenya;
+    }
+
+}

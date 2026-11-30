@@ -1,0 +1,92 @@
+﻿@using Radzen
+@using Radzen.Blazor
+
+<style>
+    .guide-content p {
+        color: #475569;
+        line-height: 1.6;
+        font-size: 0.95rem;
+    }
+
+    .guide-content h4 {
+        margin-bottom: 1.5rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #f1f5f9;
+        color: var(--primary-violet);
+        font-weight: 800;
+    }
+
+    .guide-content h6 {
+        color: #1e293b;
+        font-weight: 800;
+        margin-top: 2rem;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 1.1rem;
+    }
+
+    .guide-content ul {
+        color: #475569;
+        padding-left: 1.5rem;
+    }
+
+    .guide-content li {
+        margin-bottom: 0.75rem;
+        line-height: 1.5;
+        font-size: 0.95rem;
+    }
+
+    .guide-alert {
+        background: #f0fdfa;
+        border-left: 4px solid #0d9488;
+        padding: 16px;
+        border-radius: 4px 8px 8px 4px;
+        margin: 1.5rem 0;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+    }
+
+    .step-badge {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue));
+        color: white;
+        min-width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.9rem;
+        font-weight: bold;
+    }
+</style>
+
+<div class="guide-content px-2 pb-4">
+    <h4>Guía de Gestión de Proyectos</h4>
+    <p>Como Administrador, este panel te permite tener una visión global de todos los proyectos que han sido inscritos en tu evento y gestionar su participación oficial.</p>
+
+    <h6><span class="step-badge">1</span> Visión General</h6>
+    <p>En esta pantalla se muestran absolutamente <strong>todos los proyectos</strong> creados por los participantes de este evento. Verás dos estados posibles:</p>
+    <ul>
+        <li><span style="color: #92400e; font-weight: bold; background: #fef3c7; padding: 2px 6px; border-radius: 4px;">No verificado</span>: El usuario ha subido el proyecto, pero requiere tu aprobación para competir.</li>
+        <li><span style="color: #166534; font-weight: bold; background: #dcfce7; padding: 2px 6px; border-radius: 4px;">Aprobado</span>: El proyecto ya está compitiendo activamente en las votaciones asignadas a sus categorías.</li>
+    </ul>
+
+    <h6><span class="step-badge">2</span> Revisión del Proyecto</h6>
+    <p>Antes de aprobar un proyecto, es vital revisarlo. Pulsa el botón <strong>"Ver proyecto"</strong> para acceder a su vista detallada. Allí podrás confirmar que el título, la descripción, el contenido multimedia y las categorías elegidas por el participante se ajustan a las normativas de tu evento.</p>
+
+    <div class="guide-alert">
+        <RadzenIcon Icon="verified_user" Style="color: #0d9488; font-size: 28px;" />
+        <div>
+            <strong>Aprobar el proyecto</strong><br />
+            Si el proyecto cumple con todos los requisitos, regresa a esta lista y pulsa el botón <strong>"Verificar"</strong> en la tarjeta del proyecto. Al hacerlo:
+            <ul class="mt-2 mb-0" style="padding-left: 1rem;">
+                <li>El proyecto pasará a estar visible públicamente en el evento.</li>
+                <li>Se habilitará la capacidad de recibir votos.</li>
+                <li>El autor recibirá una notificación automática confirmando su admisión.</li>
+            </ul>
+        </div>
+    </div>
+</div>

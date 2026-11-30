@@ -1,0 +1,986 @@
+@page "/evento/{eventoId:int}/proyecto/{proyectoId:int}"
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.JSInterop
+@using Votify.Capas.Presentación.DTO
+@using Votify.Capas.Lógica_de_negocio.Observer
+@implements IObservadorPresentacion
+@implements IDisposable
+@inject Votify.Capas.Presentación.Servicio.IServicio IServicio
+@inject ISujetoPresentacion SujetoPresentacion
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject Radzen.NotificationService NotificationService
+@inject DialogService DialogService
+@using Radzen
+@using Radzen.Blazor
+@using Microsoft.AspNetCore.Components.Web
+
+<style>
+    .votify-dialog .rz-dialog-footer .rz-button {
+        border-radius: 12px !important;
+        padding: 0.5rem 1.5rem !important;
+        font-weight: 600 !important;
+    }
+
+    .votify-dialog .rz-button.rz-primary {
+        background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)) !important;
+        border: none !important;
+    }
+
+    .votify-dialog .rz-button.rz-light {
+        background-color: white !important;
+        color: var(--primary-blue) !important;
+        border: 1px solid #e2e8f0 !important;
+    }
+
+    .progress-azul .rz-progressbar-value::before,
+    .progress-azul .rz-progressbar-value::after {
+        background: linear-gradient(to right, transparent, var(--primary-blue), transparent) !important;
+    }
+
+    .info-field-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        margin-bottom: 0.4rem;
+    }
+     /* Categoría badge */
+    .categoria-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background-color: #f1f5f9;
+        color: var(--text-main);
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 0.35rem 0.9rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        transition: background 0.2s, border-color 0.2s;
+    }
+
+        .categoria-badge:hover {
+            background-color: #e0f2fe;
+            border-color: var(--primary-blue);
+        }
+
+    /* Archivos del proyecto */
+    .archivo-row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        background: #fff;
+        transition: box-shadow 0.2s, border-color 0.2s;
+    }
+
+        .archivo-row:hover {
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+            border-color: #bfdbfe;
+        }
+
+    .archivo-actions {
+        margin-left: auto;
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        flex-shrink: 0;
+    }
+
+    .descarga-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        background-color: rgba(0, 0, 0, 0.4);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+        backdrop-filter: blur(2px);
+    }
+
+    .descarga-popup {
+        background-color: #ffffff;
+        padding: 2rem;
+        width: 90%;
+        max-width: 400px;
+        border: 1px solid rgba(0,0,0,0.1);
+        animation: aparecer 0.2s ease-out;
+    }
+
+</style>
+
+<div class="top-nav-bar">
+    <div class="top-nav-logo" @onclick="@(() => Nav.NavigateTo("/inicio"))">
+        <div class="votify-logo-circle logo-small">
+            <img src="images/logo-votify.png" alt="Votify Logo" class="votify-logo-auto" />
+        </div>
+        <span>Votify</span>
+    </div>
+    <div class="top-nav-separator"></div>
+    <div class="top-nav-context">
+        <h1 class="top-nav-title mb-0">Página del proyecto: @(proyecto?.Titulo ?? "Cargando proyecto...")</h1>
+        <p class="top-nav-description">
+            @if (!cargando)
+            {
+                @if ((esAutor && !eventoEmpezado) || esAdministrador)
+                {
+                <p class="top-nav-description">Consulte o edite la información del proyecto.</p>
+                }
+                else
+                {
+                <p class="top-nav-description">Consulte la información del proyecto</p>
+                }
+            }
+        </p>
+    </div>
+    <div class="top-nav-actions">
+        <RadzenProfileMenu Click="@OnProfileMenuClick" class="profile-menu-transparent" Style="display: inline-block;" ShowIcon="false">
+            <Template>
+                <div class="d-flex align-items-center justify-content-center" style="position: relative; width: 50px; height: 50px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-violet), var(--primary-blue)); color: white; cursor: pointer; box-shadow: 0 3px 6px rgba(0,0,0,0.15);">
+                    @if (!string.IsNullOrEmpty(usuarioLogeado?.urlImagenPerfil))
+                    {
+                        <img src="@usuarioLogeado.urlImagenPerfil" style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover;" />
+                    }
+                    else
+                    {
+                        <RadzenIcon Icon="person" class="my-avatar-icon" Style="font-size: 28px; margin: 0;" />
+                    }
+                    @if (tieneNotificaciones)
+                    {
+                        <div class="notification-dot"></div>
+                    }
+                </div>
+            </Template>
+            <ChildContent>
+                <RadzenProfileMenuItem Text="Mi Perfil" Icon="account_circle" Value="perfil" />
+                <RadzenProfileMenuItem Text="Cerrar Sesión" Icon="logout" Value="logout" />
+            </ChildContent>
+        </RadzenProfileMenu>
+        <RadzenButton Text="Volver" Icon="arrow_back" class="btn-action-light" Click="@Volver" />
+    </div>
+</div>
+
+@if (cargando || proyecto == null)
+{
+    <div class="text-center w-100 rz-p-12">
+        <RadzenProgressBar Value="100" ShowValue="false" Mode="ProgressBarMode.Indeterminate" class="progress-azul" Style="height: 8px; border-radius: 4px;" />
+        <RadzenText TextStyle="TextStyle.Body1" class="rz-mt-4 text-muted">Cargando información del proyecto...</RadzenText>
+    </div>
+}
+else
+{
+    @if (estadoActualArchivo != EstadoArchivo.Ninguno)
+    {
+        <div class="descarga-overlay">
+            <div class="descarga-popup text-center shadow-lg rounded">
+                <div class="spinner-border text-primary mb-3" style="width: 3rem; height: 3rem;" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                </div>
+                <h5 class="fw-bold text-dark">@tituloEstadoArchivo</h5>
+                <p class="text-muted mb-0 small">@subtituloEstadoArchivo</p>
+            </div>
+        </div>
+    }
+
+    <div class="main-container">
+        <div class="content-wrapper">
+            <!-- Botones de edición -->
+            @if ((esAutor && !eventoEmpezado) || esAdministrador)
+            {
+                <div class="d-flex gap-2 justify-content-end rz-mb-3 style="padding: 1rem;">
+                    @if (editando)
+                    {
+                        <RadzenButton Text="Cancelar"
+                                      Icon="close"
+                                      class="btn-action-light"
+                                      Click="@CancelarEdicion" />
+                        <RadzenButton Text="Guardar Cambios"
+                                      Icon="save"
+                                      class="btn-action-blue"
+                                      Click="@GuardarCambios" />
+                    }
+                    else
+                    {
+                        <RadzenButton Text="Editar Información"
+                                      Icon="edit"
+                                      class="btn-action-blue"
+                                      Click="@(() => editando = true)" />
+                    }
+                </div>
+            }
+
+            @* --- Advertencia para proyecto no verificado --- *@
+            @if (!proyectoVerificado)
+            {
+                <div class="mb-4 fade-in" style="background: linear-gradient(90deg,#f59e0b,#d97706); color: white; padding: 1.25rem 1.5rem; display:flex; gap:12px; align-items:flex-start; border-radius: 20px; box-shadow: 0 8px 20px rgba(245, 158, 11, 0.2);">
+                    <div style="flex-shrink:0; width:40px; height:40px; display:flex; align-items:center; justify-content:center; background: rgba(255,255,255,0.15); border-radius:12px;">
+                        <RadzenIcon Icon="warning" Style="font-size:20px; color:white;" />
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-1" style="margin:0; color:white;">Proyecto no verificado en @nombreEvento</h5>
+                        <p class="mb-0" style="color:rgba(255,255,255,0.95);">
+                            Este proyecto aún no ha sido verificado. No podrá participar hasta que un administrador lo verifique.
+                        </p>
+                    </div>
+                </div>
+            }
+
+            <!-- ====== TAREJETA 1: Información del proyecto ====== -->
+            <RadzenCard class="card-custom rz-mb-5 fade-in">
+                <div class="row g-4 align-items-start">
+                    <!-- Columna izquierda: datos -->
+                    <div class="col-md-8">
+
+                        <!-- Evento -->
+                        <div class="info-field-label">
+                            <RadzenIcon Icon="emoji_events" Style="font-size: 1rem;" />
+                            Evento
+                        </div>
+                        <p class="fw-bold mb-3" style="font-size: 1.05rem; color: var(--text-main);">
+                            @(nombreEvento ?? "")
+                        </p>
+
+                        <div style=""></div>
+
+                        <!-- Nombre del proyecto -->
+                        <div class="info-field-label">
+                            @* <RadzenIcon Icon="emoji_events" Style="font-size: 1rem;" /> *@
+                            Nombre del Proyecto
+                        </div>
+
+                        @if (editando)
+                        {
+                            <RadzenTextBox @bind-Value="proyecto.Titulo"
+                                           class="w-100 rz-mb-3"
+                                           Style="font-size: 1.4rem; font-weight: 800; border-radius: 10px;" />
+                        }
+                        else
+                        {
+                            <h2 class="fw-bold mb-3" style="font-size: 1.75rem; color: var(--text-main); letter-spacing: -0.5px;">
+                                @proyecto.Titulo
+                            </h2>
+                        }
+
+                        <!-- Autor del proyecto -->
+                        <div class="info-field-label">
+                            Autor
+                        </div>
+                        <p class="mb-4" style="font-size: 1.05rem; color: var(--text-main);">
+                            <RadzenIcon Icon="person" Style="font-size: 1.1rem; color: var(--primary-violet); vertical-align: text-bottom; margin-right: 4px;" />
+                            <span style="font-weight: 600;">@(proyecto.Usuario?.nombre ?? "Desconocido")</span>
+                        </p>
+
+                        <!-- Categorías -->
+                        <div class="info-field-label">Categorías</div>
+
+                        @if (editando)
+                        {
+                            <RadzenDropDown TValue="IEnumerable<int>"
+                                            Multiple="true"
+                                            Placeholder="Seleccione una o varias categorías"
+                                            Data="@listaCategorias"
+                                            TextProperty="nombre"
+                                            ValueProperty="categoriaId"
+                                            @bind-Value="idsSeleccionados"
+                                            Style="width:100%"
+                                            Chips="true" />
+                            @if (mostrarErrorCategoria)
+                            {
+                                <div class="text-danger small">Debes seleccionar al menos una categoría.</div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="d-flex flex-wrap gap-2 mt-1">
+                                @if (proyecto.Categorias != null && proyecto.Categorias.Any())
+                                {
+                                    foreach (var cat in proyecto.Categorias)
+                                    {
+                                        <span class="categoria-badge">@cat.nombre</span>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted fst-italic" style="font-size: 0.9rem;">Sin categorías asignadas</span>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="col-md-4">
+                        <!-- Columna derecha: imagen de portada -->
+                        @if (editando && esAutor)
+                        {
+                            <!-- Dropzone como <label>: el click siempre abre el selector de archivos correcto -->
+                            <label class="dropzone-area">
+
+                                @if (!string.IsNullOrEmpty(previewUrl))
+                                {
+                                    <!-- Estado CON imagen: ocupa todo + overlay "Cambiar" al hacer hover -->
+                                    <img src="@previewUrl" alt="Portada del proyecto"
+                                            style="width:100%; height:100%; object-fit:cover; display:block;" />
+                                    <div class="dropzone-change-overlay">
+                                        <RadzenIcon Icon="cloud_upload" Style="font-size:20px;" />
+                                        <span style="font-size:12px;">Cambiar imagen</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <!-- Estado VACÍO: icono + texto indicativo -->
+                                    <div class="dropzone-placeholder">
+                                        <RadzenIcon Icon="cloud_upload" Style="font-size:48px; color: var(--primary-cyan);" />
+                                        <span class="fw-semibold" style="color:#475569; display:block; margin-bottom:4px;">Seleccione un archivo como portada</span>
+                                        <span class="text-muted" style="font-size:12px;">PNG, JPG, WEBP · Máx. 5MB</span>
+                                    </div>
+                                }
+
+                                <!-- InputFile oculto, activado por el <label> padre al hacer click -->
+                                <InputFile OnChange="HandleArchivoPortada"
+                                            accept="image/*"
+                                            style="display:none;" />
+                            </label>
+                        }
+                        else
+                        {
+                            @if (!string.IsNullOrEmpty(proyecto.nombreUnicoPortada))
+                            {
+                                <div style="height: 250px; border-radius: 12px; overflow: hidden;">
+                                    <img src="@urlPortadaActual" alt="Portada del proyecto"
+                                            style="width:100%; height:100%; object-fit:cover;" />
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <!-- Descripción -->
+                <div class="d-flex align-items-center gap-2 mb-4 mt-5">
+                    <RadzenIcon Icon="description" Style="font-size: 1.4rem; color: var(--primary-blue);" />
+                    <h4 class="fw-bold mb-0 section-title" style="font-size: 1.3rem !important;">Descripción del Proyecto</h4>
+                </div>
+
+                @if (editando)
+                {
+                    <RadzenTextArea @bind-Value="proyecto.Descripcion"
+                                    Rows="6"
+                                    class="w-100"
+                                    Style="border-radius: 10px; font-size: 1rem; line-height: 1.7; color: var(--text-main);" />
+                }
+                else
+                {
+                    <div class="description-scroll-container" style="max-height: 260px;">
+                        @if (string.IsNullOrWhiteSpace(proyecto.Descripcion))
+                        {
+                            <p class="text-muted fst-italic">Sin descripción añadida.</p>
+                        }
+                        else
+                        {
+                            <p style="white-space: pre-wrap;">@proyecto.Descripcion</p>
+                        }
+                    </div>
+                }
+
+            </RadzenCard>
+
+            <!-- ======  TARJETA 2: Archivos del Proyecto  ====== -->
+            <RadzenCard class="card-custom rz-mb-5 fade-in" Style="padding: 2rem; animation-delay: 0.2s;">
+
+                <div class="d-flex align-items-center justify-content-between mb-4">
+                    <div class="d-flex align-items-center gap-2">
+                        <RadzenIcon Icon="folder_open" Style="font-size: 1.4rem; color: var(--primary-blue);" />
+                        <h4 class="fw-bold mb-0 section-title" style="font-size: 1.3rem !important;">Archivos del Proyecto</h4>
+                    </div>
+
+                    @if (esAutor && !eventoEmpezado)
+                    {
+                        <label class="rz-button rz-button-md rz-variant-filled rz-primary btn-action-blue" style="cursor:pointer;">
+                            <RadzenIcon Icon="attach_file" Style="margin-right: 8px;" />
+                            Adjuntar archivo
+                            <InputFile OnChange="@HandleArchivoProyecto" style="display:none;" />
+                        </label>
+                    }
+                    else if (esAutor && eventoEmpezado)
+                    {
+                        <span class="text-muted small" style="display: flex; align-items: center; gap: 4px;">
+                            <RadzenIcon Icon="info" Style="font-size: 16px;" /> No puedes subir más archivos porque el evento ya ha comenzado.
+                        </span>
+                    }
+                </div>
+
+                @if (archivos == null || !archivos.Any())
+                {
+                    <div style="text-align: center; padding: 2.5rem; color: #94a3b8;">
+                        <RadzenIcon Icon="folder_open" Style="font-size: 2.5rem; color: #cbd5e1;" />
+                        <p class="mt-2 mb-0" style="font-size: 0.95rem;">No hay archivos subidos todavía.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var archivo in archivos)
+                        {
+                            <div class="archivo-row">
+                                <!-- Icono según extensión -->
+                                <div style="color: var(--primary-blue);">
+                                    <RadzenIcon Icon="@ObtenerIconoArchivo(archivo.nombreArchivo)" />
+                                </div>
+
+                                <!-- Info -->
+                                <div>
+                                    <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-main);">
+                                        @archivo.nombreArchivo
+                                    </div>
+                                    <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">
+                                        @FormatearTamano(archivo.tamanoArchivo) &nbsp;•&nbsp; Subido el @archivo.fechaSubida.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
+                                    </div>
+                                </div>
+
+                                <!-- Acciones -->
+                                <div class="archivo-actions">
+                                    <RadzenButton Text="Descargar"
+                                                  Icon="download"
+                                                  class="btn-action-light"
+                                                  Click="@(() => DescargarArchivo(archivo))" />
+                                    @if (esAutor || esAdministrador)
+                                    {
+                                        <RadzenButton Icon="delete"
+                                                      ButtonStyle="ButtonStyle.Danger"
+                                                      Variant="Variant.Flat"
+                                                      Style="border-radius: 10px !important;"
+                                                      Click="@(() => ConfirmarEliminarArchivo(archivo))" />
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+            </RadzenCard>
+
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int eventoId { get; set; }
+    [Parameter] public int proyectoId { get; set; }
+    [Parameter][SupplyParameterFromQuery] public string returnUrl { get; set; }
+
+    private bool cargando = true;
+    private bool isDisposed = false;
+
+    private string? nombreEvento;
+    private bool eventoEmpezado = false;
+    private string? urlPortadaActual;
+    private bool tieneNotificaciones = false;
+
+    private UsuarioDTO usuarioLogeado;
+    private ProyectoDTO proyecto;
+    private ProyectoDTO proyectoOriginal; // para cancelar la edición
+    private List<ArchivoProyectoDTO> archivos = new();
+
+    private IEnumerable<int> idsSeleccionados = new List<int>();
+    private IEnumerable<CategoriaDTO> listaCategorias;
+    private bool mostrarErrorCategoria = false;
+
+    private Microsoft.AspNetCore.Components.Forms.IBrowserFile portadaSeleccionada;
+    private string previewUrl;
+
+    private bool esAutor = false;
+    private bool esAdministrador = false;
+    private bool editando = false;
+    private bool proyectoVerificado = true;
+
+    private enum EstadoArchivo { Ninguno, Descargando, Subiendo, Eliminando }
+    private EstadoArchivo estadoActualArchivo = EstadoArchivo.Ninguno;
+
+    private string tituloEstadoArchivo => estadoActualArchivo switch
+    {
+        EstadoArchivo.Descargando => "Descarga en curso",
+        EstadoArchivo.Subiendo => "Subida en curso",
+        EstadoArchivo.Eliminando => "Eliminación en curso",
+        _ => ""
+    };
+
+    private string subtituloEstadoArchivo => estadoActualArchivo switch
+    {
+        EstadoArchivo.Descargando => "Descargando archivo. Por favor, no cierre la página.",
+        EstadoArchivo.Subiendo => "Subiendo el archivo. Por favor, no cierre la página.",
+        EstadoArchivo.Eliminando => "Eliminando el archivo. Por favor, no cierre la página.",
+        _ => ""
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            usuarioLogeado = await IServicio.ObtenerUsuarioLogeado();
+            if (usuarioLogeado == null)
+            {
+                Nav.NavigateTo("/");
+                return;
+            }
+            else
+            {
+                var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+
+                var evento = await IServicio.ObtenerEventoPorIdAsync(eventoId);
+                eventoEmpezado = evento.fechaHoraInicio <= DateTime.UtcNow;
+                nombreEvento = evento.nombre;
+                listaCategorias = await IServicio.ObtenerCategoriasPorEventoAsync(eventoId);
+
+                proyecto = await IServicio.ObtenerProyectoPorIdAsync(proyectoId);
+                proyectoOriginal = ClonarProyecto(proyecto); // si solo hago "proyectoOriginal = proyecto", ambas variables apuntan al mismo objeto y no funcionará el cancelar.
+                if (!string.IsNullOrEmpty(proyecto.nombreUnicoPortada))
+                    urlPortadaActual = await IServicio.ObtenerUrlArchivoAsync(proyecto.nombreUnicoPortada, "imagenes-portada-proyectos", eventoId);
+                previewUrl = urlPortadaActual;
+                idsSeleccionados = proyecto.Categorias.Select(c => c.categoriaId);
+
+                if (usuarioLogeado != null && proyecto != null)
+                    esAutor = proyecto.usuarioId == usuarioLogeado.usuarioId;
+
+                var inscripcionActual = await IServicio.ObtenerInscripcionUsuarioLogeadoPorEventoAsync(eventoId);
+                if (inscripcionActual != null)
+                {
+                    esAdministrador = inscripcionActual.rol == RolDTO.Administrador;
+                }
+
+                var inscripcionAutor = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(proyecto.usuarioId, eventoId);
+                proyectoVerificado = inscripcionAutor?.verificado == true;
+
+                archivos = await IServicio.ObtenerArchivosPorProyectoAsync(proyectoId) ?? new();
+            }
+
+            SujetoPresentacion.Suscribir(this);
+
+        }
+        catch (ObjectDisposedException)
+        {
+            // El usuario navegó a otra página rápido. Abortamos para no renderizar.
+            return;
+        }
+        catch (Microsoft.AspNetCore.Components.NavigationException)
+        {
+            // Al poner un Nav.NavigateTo dentro de OnInitializedAsync, lanza esta excepción. No es un error real, así que lo ignoramos.
+            throw;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+
+    private async Task GuardarCambios()
+    {
+        try
+        {
+            // Comprobar que el título no esté vacío
+            if (string.IsNullOrWhiteSpace(proyecto.Titulo))
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Error", "El título no puede estar vacío.");
+                return;
+            }
+
+            // Validar categorías
+            if (!idsSeleccionados.Any())
+            {
+                mostrarErrorCategoria = true;
+                return;
+            }
+            mostrarErrorCategoria = false;
+
+            // Actualizar categorías en el DTO
+            proyecto.Categorias = listaCategorias
+                .Where(c => idsSeleccionados.Contains(c.categoriaId))
+                .ToList();
+
+            // Si hay nueva portada, subirla
+            if (portadaSeleccionada != null)
+            {
+                using var stream = portadaSeleccionada.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+                var (url, nombreUnico, tamanoBytes) = await IServicio.SubirArchivoAsync(stream, portadaSeleccionada.Name, "imagenes-portada-proyectos", eventoId);
+
+                await IServicio.EliminarArchivoAsync(proyecto.nombreUnicoPortada, "imagenes-portada-proyectos", eventoId, true); // se elimina la portada anterior
+
+                proyecto.urlPortada = url;
+                proyecto.nombreUnicoPortada = nombreUnico;
+                urlPortadaActual = await IServicio.ObtenerUrlArchivoAsync(proyecto.nombreUnicoPortada, "imagenes-portada-proyectos", eventoId);
+            }
+
+            await IServicio.ActualizarProyectoAsync(proyecto);
+
+            proyectoOriginal = proyecto;
+            editando = false;
+            portadaSeleccionada = null;
+            previewUrl = urlPortadaActual;
+
+            StateHasChanged();
+
+            NotificationService.Notify(NotificationSeverity.Success, "Cambios guardados",
+                "El proyecto se actualizó correctamente.");
+        }
+        catch (Exception ex)
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Error al guardar cambios", ex.Message);
+        }
+    }
+
+    private void CancelarEdicion()
+    {
+        proyecto = proyectoOriginal; // revertir cambios
+        idsSeleccionados = proyecto.Categorias.Select(c => c.categoriaId).ToList();
+        editando = false;
+        previewUrl = urlPortadaActual;
+        portadaSeleccionada = null;
+    }
+
+    private ProyectoDTO ClonarProyecto(ProyectoDTO original)
+    {
+        return new ProyectoDTO
+        {
+            proyectoId = original.proyectoId,
+            usuarioId = original.usuarioId,
+            Usuario = original.Usuario,
+            EventoId = original.EventoId,
+            Titulo = original.Titulo,
+            Descripcion = original.Descripcion,
+            urlPortada = original.urlPortada,
+            nombreUnicoPortada = original.nombreUnicoPortada,
+            ArchivosProyecto = original.ArchivosProyecto,
+            Categorias = original.Categorias != null ? new List<CategoriaDTO>(original.Categorias) : new List<CategoriaDTO>()
+        };
+    }
+
+    private async Task HandleArchivoPortada(InputFileChangeEventArgs e)
+    {
+        if (e.FileCount > 0)
+        {
+            var file = e.File;
+            if (file == null) return;
+
+            // Definir formatos permitidos
+            var formatosPermitidos = new[] { "image/jpeg", "image/png", "image/webp" };
+
+            // Comprobar el Tipo MIME
+            if (!formatosPermitidos.Contains(file.ContentType))
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Archivo no válido",
+                    "Solo se permiten imágenes JPG, PNG o WEBP.");
+                return;
+            }
+
+            // Comprobar el tamaño
+            if (file.Size > 5 * 1024 * 1024)
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Archivo muy grande",
+                    "La imagen no debe superar los 5MB.");
+                return;
+            }
+
+            portadaSeleccionada = file;
+            proyecto.urlPortada = "archivo_seleccionado";
+
+            // Generar previsualización en base64
+            try
+            {
+                using var stream = e.File.OpenReadStream(maxAllowedSize: 5 * 1024 * 1024);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+                var bytes = ms.ToArray();
+                var base64 = Convert.ToBase64String(bytes);
+                var mimeType = e.File.ContentType;
+                previewUrl = $"data:{mimeType};base64,{base64}";
+            }
+            catch
+            {
+                previewUrl = null;
+            }
+        }
+    }
+
+    private async Task HandleArchivoProyecto(InputFileChangeEventArgs e)
+    {
+        if (e.FileCount > 0)
+        {
+            var file = e.File;
+            if (file == null) return;
+
+            var tiposPermitidos = new[]
+            {
+                // pdf
+                "application/pdf",
+                // zip
+                "application/zip",
+                "application/x-zip-compressed",
+                "application/x-zip",
+                // rar
+                "application/x-rar-compressed",
+                "application/vnd.rar",
+                "application/x-rar",
+                // word, excel, powerpoint
+                "application/octet-stream",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "application/vnd.ms-excel",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "application/vnd.ms-powerpoint",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                // imágenes
+                "image/png", "image/jpg", "image/jpeg", "image/gif", "image/webp"
+            };
+
+            if (!tiposPermitidos.Contains(file.ContentType))
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Archivo no válido",
+                    "Formato de archivo no permitido.");
+                return;
+            }
+
+            // Comprobar el tamaño
+            if (file.Size > 50 * 1024 * 1024)
+            {
+                NotificationService.Notify(NotificationSeverity.Warning, "Archivo muy grande",
+                    "El archivo no debe superar los 50MB.");
+                return;
+            }
+
+            try
+            {
+                estadoActualArchivo = EstadoArchivo.Subiendo;
+                StateHasChanged();
+
+                using var stream = file.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
+                var (url, nombreUnico, tamano) = await IServicio.SubirArchivoAsync(stream, file.Name, "archivos-proyectos", eventoId);
+
+                var archivo = new ArchivoProyectoDTO
+                {
+                    nombreArchivo = file.Name,
+                    nombreUnicoArchivo = nombreUnico,
+                    urlArchivo = url,
+                    tamanoArchivo = tamano,
+                    fechaSubida = DateTime.UtcNow,
+                    proyectoId = proyectoId
+                };
+
+                await IServicio.GuardarArchivoProyectoAsync(archivo);
+                archivos.Add(archivo);
+
+                NotificationService.Notify(NotificationSeverity.Success, "Archivo subido",
+                    $"«{file.Name}» se subió correctamente.");
+            }
+            catch (Exception ex)
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Error en la subida del archivo", ex.Message);
+            }
+            finally
+            {
+                estadoActualArchivo = EstadoArchivo.Ninguno;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private async Task DescargarArchivo(ArchivoProyectoDTO archivo)
+    {
+        try
+        {
+            estadoActualArchivo = EstadoArchivo.Descargando;
+            StateHasChanged();
+
+            var url = await IServicio.ObtenerUrlArchivoAsync(archivo.nombreUnicoArchivo, "archivos-proyectos", eventoId);
+            if (string.IsNullOrEmpty(url)) return;
+
+            await JS.InvokeVoidAsync("eval", $@"
+                fetch('{url}')
+                    .then(res => res.blob())
+                    .then(blob => {{
+                        const reader = new FileReader();
+                        reader.onloadend = () => {{
+                            const link = document.createElement('a');
+                            link.href = reader.result;
+                            link.download = '{archivo.nombreArchivo}';
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                        }};
+                        reader.readAsDataURL(blob);
+                    }});
+            ");
+        }
+        catch
+        {
+            NotificationService.Notify(NotificationSeverity.Error, "Error al descargar el archivo", "El archivo no se ha podido descargar. Vuelve a intentarlo.");
+        }
+        finally
+        {
+            estadoActualArchivo = EstadoArchivo.Ninguno;
+            StateHasChanged();
+        }
+    }
+
+    private async Task ConfirmarEliminarArchivo(ArchivoProyectoDTO archivo)
+    {
+        var confirmado = await DialogService.Confirm(
+            $"¿Eliminar el archivo «{archivo.nombreArchivo}»? Esta acción no se puede deshacer.",
+            "Confirmar eliminación",
+            new ConfirmOptions
+            {
+                OkButtonText = "Eliminar",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "420px"
+            }
+        );
+
+        if (confirmado is true)
+        {
+            try
+            {
+                estadoActualArchivo = EstadoArchivo.Eliminando;
+                StateHasChanged();
+
+                await IServicio.EliminarArchivoAsync(archivo.nombreUnicoArchivo, "archivos-proyectos", eventoId, false);
+                archivos.Remove(archivo);
+                NotificationService.Notify(new NotificationMessage
+                {
+                    Severity = NotificationSeverity.Success,
+                    Summary = "Archivo eliminado",
+                    Detail = $"«{archivo.nombreArchivo}» se eliminó correctamente.",
+                    Duration = 4000
+                });
+            }
+            catch
+            {
+                NotificationService.Notify(NotificationSeverity.Error, "Error al eliminar el archivo", "El archivo no se ha podido eliminar. Vuelve a intentarlo.");
+            }
+            finally
+            {
+                estadoActualArchivo = EstadoArchivo.Ninguno;
+                StateHasChanged();
+            }
+        }
+    }
+
+    private string ObtenerIconoArchivo(string nombre)
+    {
+        var ext = System.IO.Path.GetExtension(nombre).ToLowerInvariant();
+        return ext switch
+        {
+            ".pdf" => "picture_as_pdf",
+            ".pptx" or ".ppt" => "slideshow",
+            ".docx" or ".doc" => "article",
+            ".xlsx" or ".xls" => "table_chart",
+            ".zip" or ".rar" => "folder_zip",
+            ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" => "image",
+            _ => "insert_drive_file"
+        };
+    }
+
+    private string FormatearTamano(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes / (1024.0 * 1024):F1} MB";
+    }
+
+    private async Task ConfirmarCerrarSesion()
+    {
+        var resultado = await DialogService.Confirm(
+            "¿Seguro que quieres cerrar sesión?",
+            "Confirmar cierre de sesión",
+            new ConfirmOptions()
+            {
+                OkButtonText = "Cerrar Sesión",
+                CancelButtonText = "Cancelar",
+                CssClass = "votify-dialog",
+                Width = "400px"
+            }
+        );
+
+        if (resultado is true)
+        {
+            await IServicio.LogoutAsync();
+            Nav.NavigateTo("/");
+        }
+    }
+
+    private async Task OnProfileMenuClick(RadzenProfileMenuItem args)
+    {
+        if (args.Value.ToString() == "perfil")
+        {
+            var u = await IServicio.ObtenerUsuarioLogeado();
+            if (u != null)
+            {
+                var origen = Uri.EscapeDataString(Nav.Uri);
+                Nav.NavigateTo($"/perfil/{usuarioLogeado.usuarioId}?returnUrl={origen}");
+            }
+        }
+        else if (args.Value.ToString() == "logout")
+        {
+            await ConfirmarCerrarSesion();
+        }
+    }
+
+    private async Task Volver()
+    {
+        if (!string.IsNullOrEmpty(returnUrl))
+        {
+            Nav.NavigateTo(returnUrl);
+        }
+        else
+        {
+            Nav.NavigateTo($"/evento/{eventoId}");
+        }
+    }
+
+    async Task IObservadorPresentacion.ActualizarAsync(string tipoEvento, int? parametro)
+    {
+        if (isDisposed) return;
+        try
+        {
+            if ((tipoEvento == "ProyectoActualizado" || tipoEvento == "ProyectoVerificado") && parametro != null && parametro.Value == this.proyectoId)
+            {
+                proyecto = await IServicio.ObtenerProyectoPorIdAsync(proyectoId);
+                proyectoOriginal = ClonarProyecto(proyecto);
+                if (!string.IsNullOrEmpty(proyecto.nombreUnicoPortada))
+                    urlPortadaActual = await IServicio.ObtenerUrlArchivoAsync(proyecto.nombreUnicoPortada, "imagenes-portada-proyectos", eventoId);
+                previewUrl = urlPortadaActual;
+                idsSeleccionados = proyecto.Categorias.Select(c => c.categoriaId);
+
+                if (usuarioLogeado != null && proyecto != null)
+                    esAutor = proyecto.usuarioId == usuarioLogeado.usuarioId;
+
+                var inscripcionAutor = await IServicio.ObtenerInscripcionPorUsuarioYEventoAsync(proyecto.usuarioId, eventoId);
+                proyectoVerificado = inscripcionAutor?.verificado == true;
+
+                archivos = await IServicio.ObtenerArchivosPorProyectoAsync(proyectoId) ?? new();
+
+                await InvokeAsync(() => { StateHasChanged(); });
+            }
+            else if (tipoEvento == "NotificacionNueva" && parametro.HasValue && usuarioLogeado != null && parametro.Value == usuarioLogeado.usuarioId)
+            {
+                var notifs = await IServicio.ObtenerNotificacionesAsync(usuarioLogeado.usuarioId);
+                tieneNotificaciones = notifs.Any(n => !n.leida);
+                await InvokeAsync(() => { StateHasChanged(); });
+            }
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    public void Dispose()
+    {
+        isDisposed = true;
+        SujetoPresentacion.Desuscribir(this);
+    }
+}

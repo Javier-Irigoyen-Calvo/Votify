@@ -1,0 +1,247 @@
+﻿@inject IServicio IServicio
+@inject IJSRuntime JS
+@inject NotificationService NotificationService
+@using Radzen
+@using Votify.Capas.Presentación.DTO
+@using Microsoft.JSInterop
+@using Votify.Capas.Presentación.Servicio
+
+<style>
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.5);
+        backdrop-filter: blur(4px);
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        animation: fadeInOverlay 0.2s ease;
+    }
+
+    .modal-proyecto-card {
+        background: white;
+        border-radius: 20px;
+        padding: 0;
+        width: 100%;
+        max-width: 640px;
+        max-height: 85vh;
+        overflow: hidden;
+        box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
+        animation: slideUpModal 0.25s ease;
+    }
+
+    .modal-proyecto-inner {
+        padding: 2rem;
+        max-height: 85vh;
+        overflow-y: auto;
+    }
+
+    .modal-archivo-row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 0.85rem 1rem;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        background: #fff;
+        transition: box-shadow 0.2s, border-color 0.2s;
+        text-decoration: none;
+        color: inherit;
+        cursor: pointer;
+    }
+
+        .modal-archivo-row:hover {
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+            border-color: #bfdbfe;
+        }
+
+    .categoria-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background-color: #f1f5f9;
+        color: var(--text-main);
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        padding: 0.35rem 0.9rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        transition: background 0.2s, border-color 0.2s;
+    }
+
+        .categoria-badge:hover {
+            background-color: #e0f2fe;
+            border-color: var(--primary-blue);
+        }
+</style>
+
+@if (Proyecto != null)
+{
+    <div class="modal-overlay" @onclick="HandleCerrar">
+        <div class="modal-proyecto-card" @onclick:stopPropagation="true">
+            <div class="modal-proyecto-inner">
+
+                <!-- Título + Autor -->
+                <div class="d-flex justify-content-between align-items-start mb-4">
+                    <div>
+                        <h3 style="font-weight: 700; color: #1e293b; margin: 0 0 0.25rem 0;">
+                            @Proyecto.Titulo
+                        </h3>
+                        <div style="display: flex; align-items: center; gap: 6px; color: #64748b; font-size: 0.9rem;">
+                            <RadzenIcon Icon="person" Style="font-size: 1rem; color: var(--primary-violet);" />
+                            <span style="font-weight: 600;">@(Proyecto.Usuario?.nombre ?? "Autor Desconocido")</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-link p-0" style="color: #94a3b8;" @onclick="HandleCerrar">
+                        <RadzenIcon Icon="close" Style="font-size: 1.5rem;" />
+                    </button>
+                </div>
+
+                <!-- Portada -->
+                @if (!string.IsNullOrEmpty(Proyecto.urlPortada))
+                {
+                    <img src="@Proyecto.urlPortada"
+                         alt="Portada"
+                         style="width: 100%; max-height: 260px; object-fit: cover; border-radius: 12px; margin-bottom: 1.5rem;" />
+                }
+
+                <!-- Categorías -->
+                @if (Proyecto.Categorias != null && Proyecto.Categorias.Any())
+                {
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <RadzenIcon Icon="label" Style="font-size: 1.3rem; color: var(--primary-blue);" />
+                        <h5 class="fw-bold mb-0" style="font-size: 1.1rem; color: #1e293b;">Categorías</h5>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-4">
+                        @foreach (var cat in Proyecto.Categorias)
+                        {
+                            <span class="categoria-badge">@cat.nombre</span>
+                        }
+                    </div>
+                }
+
+                <!-- Descripción -->
+                <div class="mb-4">
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <RadzenIcon Icon="description" Style="font-size: 1.3rem; color: var(--primary-blue);" />
+                        <h5 class="fw-bold mb-0" style="font-size: 1.1rem; color: #1e293b;">Descripción del Proyecto</h5>
+                    </div>
+                    <p style="color: #334155; line-height: 1.7; white-space: pre-wrap; margin: 0;">
+                        @Proyecto.Descripcion
+                    </p>
+                </div>
+
+                <!-- Archivos -->
+                @if (Archivos != null && Archivos.Any())
+                {
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <RadzenIcon Icon="folder_open" Style="font-size: 1.3rem; color: var(--primary-blue);" />
+                            <h5 class="fw-bold mb-0" style="font-size: 1.1rem; color: #1e293b;">Archivos del Proyecto</h5>
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            @foreach (var archivo in Archivos)
+                            {
+                                <div class="modal-archivo-row"
+                                     @onclick="() => DescargarArchivo(archivo)">
+                                    <div style="color: var(--primary-blue); flex-shrink: 0;">
+                                        <RadzenIcon Icon="@ObtenerIcono(archivo.nombreArchivo)" />
+                                    </div>
+                                    <div style="flex: 1; min-width: 0;">
+                                        <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-main);
+                                                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                            @archivo.nombreArchivo
+                                        </div>
+                                        <div style="font-size: 0.75rem; color: var(--text-muted);">
+                                            @FormatearTamano(archivo.tamanoArchivo)
+                                        </div>
+                                    </div>
+                                    <RadzenIcon Icon="download" Style="font-size: 1rem; color: #94a3b8; flex-shrink: 0;" />
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+                else if (Archivos != null)
+                {
+                    <div style="text-align: center; padding: 1.5rem; color: #94a3b8;">
+                        <RadzenIcon Icon="folder_open" Style="font-size: 2rem; color: #cbd5e1;" />
+                        <p class="mt-2 mb-0" style="font-size: 0.9rem;">Sin archivos adjuntos.</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="text-center py-3 text-muted" style="font-size: 0.9rem;">
+                        <RadzenIcon Icon="hourglass_empty" /> Cargando archivos...
+                    </div>
+                }
+
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ProyectoDTO Proyecto { get; set; }
+    [Parameter] public List<ArchivoProyectoDTO> Archivos { get; set; }
+    [Parameter] public int EventoId { get; set; }
+    [Parameter] public EventCallback OnCerrar { get; set; }
+
+    private async Task HandleCerrar() => await OnCerrar.InvokeAsync();
+
+    private string ObtenerIcono(string nombre)
+    {
+        var ext = System.IO.Path.GetExtension(nombre).ToLowerInvariant();
+        return ext switch
+        {
+            ".pdf" => "picture_as_pdf",
+            ".pptx" or ".ppt" => "slideshow",
+            ".docx" or ".doc" => "article",
+            ".xlsx" or ".xls" => "table_chart",
+            ".zip" or ".rar" => "folder_zip",
+            ".png" or ".jpg" or ".jpeg" or ".gif" or ".webp" => "image",
+            _ => "insert_drive_file"
+        };
+    }
+
+    private string FormatearTamano(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F1} KB";
+        return $"{bytes / (1024.0 * 1024):F1} MB";
+    }
+
+    private async Task DescargarArchivo(ArchivoProyectoDTO archivo)
+    {
+        try
+        {
+            var url = await IServicio.ObtenerUrlArchivoAsync(
+                archivo.nombreUnicoArchivo, "archivos-proyectos", EventoId);
+            if (string.IsNullOrEmpty(url)) return;
+
+            await JS.InvokeVoidAsync("eval", $@"
+                fetch('{url}')
+                    .then(res => res.blob())
+                    .then(blob => {{
+                        const reader = new FileReader();
+                        reader.onloadend = () => {{
+                            const link = document.createElement('a');
+                            link.href = reader.result;
+                            link.download = '{archivo.nombreArchivo}';
+                            document.body.appendChild(link);
+                            link.click();
+                            document.body.removeChild(link);
+                        }};
+                        reader.readAsDataURL(blob);
+                    }});
+            ");
+        }
+        catch
+        {
+            NotificationService.Notify(NotificationSeverity.Error,
+                "Error al descargar", "No se pudo descargar el archivo.");
+        }
+    }
+}
